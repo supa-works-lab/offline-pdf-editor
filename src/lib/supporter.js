@@ -5,7 +5,10 @@
 //  - "Not now" (or picking an amount) hides it for a year.
 //  - A donation site can hand back a signed supporter token (externally_connectable, one origin
 //    from donation.config.json); a valid token hides the card until it expires (a year).
-// Everything is decided on this device from chrome.storage.local. The extension never calls the
+// The state is four small values (install date, opened-documents count capped at MIN_OPENS, snooze
+// date, supporter token), kept in chrome.storage.sync so they survive a reinstall and follow the
+// user's Chrome profile to other computers, with a copy in chrome.storage.local for when sync is
+// off or unavailable. No document data is ever stored there. The extension never calls the
 // donation site; it only opens it in a tab when the user picks an amount.
 //
 // Token format: base64url(JSON payload) + "." + base64url(Ed25519 signature over the first part).
@@ -43,35 +46,74 @@ export async function verifySupporterToken(token, now = Date.now()) {
   }
 }
 
+// ---------------------------------------------------------------- state (sync + local)
+const KEYS = ['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken'];
+const area = (name) => { try { return chrome.storage[name] || null; } catch { return null; } };
+const tokenExp = (t) => { try { return Date.parse(JSON.parse(atob(t.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).exp) || 0; } catch { return 0; } };
+
+/** Merge both copies: earliest install, most opens, latest snooze, longest-lived token. */
+export function mergeState(a = {}, b = {}) {
+  const m = {};
+  const ia = [a.installedAt, b.installedAt].filter(Number.isFinite);
+  if (ia.length) m.installedAt = Math.min(...ia);
+  const op = [a.opens, b.opens].filter(Number.isFinite);
+  if (op.length) m.opens = Math.max(...op);
+  const sn = [a.supportSnoozedAt, b.supportSnoozedAt].filter(Number.isFinite);
+  if (sn.length) m.supportSnoozedAt = Math.max(...sn);
+  const tk = [a.supporterToken, b.supporterToken].filter((t) => typeof t === 'string' && t);
+  if (tk.length) m.supporterToken = tk.sort((x, y) => tokenExp(y) - tokenExp(x))[0];
+  return m;
+}
+
+export async function readState() {
+  const [loc, syn] = await Promise.all([
+    area('local')?.get(KEYS).catch(() => ({})) ?? {},
+    area('sync')?.get(KEYS).catch(() => ({})) ?? {},
+  ]);
+  const m = mergeState(loc, syn);
+  // heal whichever copy is behind (e.g. after a reinstall, or on a new computer)
+  const differs = (x) => KEYS.some((k) => m[k] !== undefined && x[k] !== m[k]);
+  if (differs(loc)) await area('local')?.set(m).catch(() => {});
+  if (differs(syn)) await area('sync')?.set(m).catch(() => {});
+  return m;
+}
+async function writeState(patch) {
+  await Promise.all([area('local')?.set(patch).catch(() => {}), area('sync')?.set(patch).catch(() => {})]);
+}
+export async function clearSupporterToken() {
+  await Promise.all([area('local')?.remove('supporterToken').catch(() => {}), area('sync')?.remove('supporterToken').catch(() => {})]);
+}
+
 export async function ensureInstalledAt() {
-  const { installedAt } = await chrome.storage.local.get('installedAt');
+  const { installedAt } = await readState();
   if (installedAt) return installedAt;
   const now = Date.now();
-  await chrome.storage.local.set({ installedAt: now });
+  await writeState({ installedAt: now });
   return now;
 }
 
-/** Count opened documents (the "some use" part of the first-ask rule). */
+/** Count opened documents (the "some use" part of the first-ask rule). Stops at MIN_OPENS to keep sync writes rare. */
 export async function noteDocumentOpened() {
-  const { opens = 0 } = await chrome.storage.local.get('opens');
-  await chrome.storage.local.set({ opens: opens + 1 });
+  const { opens = 0 } = await readState();
+  if (opens >= MIN_OPENS) return;
+  await writeState({ opens: opens + 1 });
 }
 
 /** Store a token pushed by the donation site or pasted in Settings. Never shortens a current one. */
 export async function acceptSupporterToken(token) {
   const v = await verifySupporterToken(token);
   if (!v.valid) return { ok: false, error: v.reason };
-  const { supporterToken } = await chrome.storage.local.get('supporterToken');
+  const { supporterToken } = await readState();
   if (supporterToken) {
     const cur = await verifySupporterToken(supporterToken);
     if (cur.valid && Date.parse(cur.payload.exp) >= Date.parse(v.payload.exp)) return { ok: true, unchanged: true, exp: cur.payload.exp };
   }
-  await chrome.storage.local.set({ supporterToken: token.trim() });
+  await writeState({ supporterToken: token.trim() });
   return { ok: true, exp: v.payload.exp };
 }
 
 export async function getSupportStatus(now = Date.now()) {
-  const s = await chrome.storage.local.get(['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken']);
+  const s = await readState();
   const installedAt = s.installedAt || (await ensureInstalledAt());
   const token = s.supporterToken ? await verifySupporterToken(s.supporterToken, now) : null;
   const supporterUntil = token?.valid ? token.payload.exp : null;
@@ -80,7 +122,7 @@ export async function getSupportStatus(now = Date.now()) {
   return { due, supporterUntil, supporterName: token?.valid ? token.payload.name || null : null, snoozedUntil: snoozedUntil || null, installedAt, opens: s.opens || 0 };
 }
 
-export const snoozeSupport = () => chrome.storage.local.set({ supportSnoozedAt: Date.now() });
+export const snoozeSupport = () => writeState({ supportSnoozedAt: Date.now() });
 
 export function donateUrl(amount) {
   const u = new URL(DONATE.url);

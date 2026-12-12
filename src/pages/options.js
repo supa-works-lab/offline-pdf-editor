@@ -1,6 +1,6 @@
 import { $, toast } from '../lib/ui.js';
 import { mountNetLog } from '../lib/netlog.js';
-import { getSupportStatus, acceptSupporterToken, donateUrl, verifySupporterToken } from '../lib/supporter.js';
+import { getSupportStatus, acceptSupporterToken, donateUrl, verifySupporterToken, readState, clearSupporterToken } from '../lib/supporter.js';
 import { clearDrafts } from '../lib/drafts.js';
 import { setDefaultViewer } from '../lib/takeover.js';
 import { applyIcons } from '../lib/icons.js';
@@ -28,7 +28,7 @@ refreshTakeover();
 // --- support
 async function refreshSupport() {
   const st = await getSupportStatus();
-  const { supporterToken = '' } = await chrome.storage.local.get('supporterToken');
+  const { supporterToken = '' } = await readState();
   $('#supporterToken').value = supporterToken;
   const s = $('#supportStatus');
   if (st.supporterUntil) { s.textContent = `Thank you${st.supporterName ? ', ' + st.supporterName : ''}! You are a supporter until ${new Date(st.supporterUntil).toLocaleDateString()}. The yearly card stays hidden until then.`; s.className = 'status ok'; return; }
@@ -44,9 +44,9 @@ $('#saveToken').onclick = async () => {
   toast('Thank you for supporting Offline PDF Editor!', 'ok');
   refreshSupport();
 };
-$('#removeToken').onclick = async () => { await chrome.storage.local.remove('supporterToken'); refreshSupport(); };
+$('#removeToken').onclick = async () => { await clearSupporterToken(); refreshSupport(); };
 refreshSupport();
-chrome.storage.onChanged.addListener((c) => { if (c.supporterToken || c.supportSnoozedAt) refreshSupport(); });
+chrome.storage.onChanged.addListener((c, a) => { if (a === 'local' && (c.supporterToken || c.supportSnoozedAt)) refreshSupport(); });
 
 // --- storage
 $('#clearDrafts').onclick = async () => { await clearDrafts(); $('#storageStatus').textContent = 'Recent files and drafts deleted.'; };

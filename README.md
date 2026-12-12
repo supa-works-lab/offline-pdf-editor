@@ -46,7 +46,7 @@ Set `"repository"` in `package.json` (or `SOURCE_URL=... npm run build`) so the 
 - First shown after **21 days** since install and at least **5 opened documents**; after that, at most once a year.
 - Suggested amounts (from `donation.config.json`) plus **Other** and **Not now**. "Not now" or picking an amount hides it for 365 days.
 - After a donation, the donation site's thank-you page hands a signed **supporter token** to the extension with `chrome.runtime.sendMessage(ext, { type: 'offlinepdf:supporter', token })`. Chrome delivers it only from the single origin in `externally_connectable`. The extension verifies the Ed25519 signature offline and hides the card until the token's `exp` (one year). Tokens can also be pasted in Settings → Support.
-- The extension never contacts the donation site; it only opens it in a tab when the user picks an amount. All timing is kept in `chrome.storage.local`.
+- The extension never contacts the donation site; it only opens it in a tab when the user picks an amount. The reminder state (install date, opened-documents count capped at 5, snooze date, supporter token; under 1 KB, no document data) is kept in `chrome.storage.sync` with a local copy, so it survives reinstalls and follows the user's Chrome profile when Chrome Sync is on.
 
 **Configure** in `donation.config.json`: `origin`, `donateUrl`, `currency`, `amounts`, `suggested`. Or at build time: `DONATE_ORIGIN=... DONATE_URL=... npm run build`.
 

@@ -30,7 +30,8 @@ The only code that runs outside the extension's own pages. It runs only in tabs 
 ## Other evidence
 
 - All engines (MuPDF's WebAssembly build, pdf.js, pdf-lib, Tesseract.js with its English model, fflate) are bundled in the package; `THIRD_PARTY_LICENSES.txt` lists them. Nothing is downloaded at runtime. MuPDF is loaded from the extension's own files by the PDF worker, which is covered by the same CSP.
-- There are no licence keys, accounts or activation. The yearly donation reminder is timed from `chrome.storage.local` on the device. No phone-home, no telemetry.
+- There are no licence keys, accounts or activation. No phone-home, no telemetry.
+- **What `chrome.storage.sync` holds.** Only the donation reminder's state, so it survives a reinstall and a donor is not asked again on their other computers: `installedAt` (a timestamp), `opens` (a count that stops at 5), `supportSnoozedAt` (a timestamp) and `supporterToken` (the signed token, if any). That is under 1 KB. Chrome syncs it only if the user has Chrome Sync on, through their own Google account, exactly like any extension setting; the extension itself still makes no requests. No document, file name, page content, signature or draft is ever written there; those stay in `chrome.storage.local` and the Origin Private File System on the device. A copy of the four values is also kept in `chrome.storage.local` for when sync is off; when the two differ, the earliest install date, highest count, latest snooze and longest-valid token win.
 - The full source code is public under the AGPL-3.0, so all of the above can be checked line by line.
 - Every page shows a live network indicator ("Network: 0 external") with a log of any request that left the device or was blocked.
 - The end-to-end suite (`npm test`) records every request made by every page during a full run of all features (including MuPDF redaction, passwords and clean-up) and fails if any goes to an outside host.

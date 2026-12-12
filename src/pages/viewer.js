@@ -14,7 +14,7 @@ import { zipSync } from 'fflate';
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 applyIcons();
 mountNetLog($('#netlog'));
-chrome.storage.onChanged.addListener((c) => { if (c.supporterToken?.newValue) toast('Thank you for supporting Offline PDF Editor!', 'ok', 6000); });
+chrome.storage.onChanged.addListener((c, a) => { if (a === 'local' && c.supporterToken?.newValue) toast('Thank you for supporting Offline PDF Editor!', 'ok', 6000); });
 
 // ---------- viewer setup ----------
 const container = $('#viewerContainer');

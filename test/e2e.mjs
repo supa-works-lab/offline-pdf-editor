@@ -203,18 +203,23 @@ try {
   const cardShown = async () => { const l = await newPage(extUrl('viewer.html')); await sleep(600); const on = await l.evaluate(() => !!document.querySelector('#supportCard:not([hidden]) .support-card')); return { l, on }; };
   let c = await cardShown();
   check('donation card hidden right after install', !c.on); await c.l.close();
-  await opt.evaluate(() => chrome.storage.local.set({ installedAt: Date.now() - 22 * 864e5, opens: 2 }));
+  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ installedAt: Date.now() - 22 * 864e5, opens: 2 }), chrome.storage.sync.set({ installedAt: Date.now() - 22 * 864e5, opens: 2 })]));
   c = await cardShown();
   check('donation card waits for some real use', !c.on); await c.l.close();
-  await opt.evaluate(() => chrome.storage.local.set({ opens: 6 }));
+  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ opens: 6 }), chrome.storage.sync.set({ opens: 6 })]));
   c = await cardShown();
   check('donation card appears after 3 weeks of use, on the start screen', c.on && (await c.l.$$('.sc-amt')).length === 5 && /Not now/.test(await c.l.$eval('.sc-close', (e) => e.textContent)));
   await c.l.click('.sc-close');
   check('"Not now" hides it', await c.l.evaluate(() => document.querySelector('#supportCard').hidden));
   await c.l.close();
+  // reinstall: local storage is wiped, the synced copy restores the grace period and the snooze
+  await opt.evaluate(() => chrome.storage.local.remove(['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken']));
   c = await cardShown();
-  check('stays hidden for a year after "Not now"', !c.on && (await opt.evaluate(async () => (await chrome.storage.local.get('supportSnoozedAt')).supportSnoozedAt > Date.now() - 6e4))); await c.l.close();
-  await opt.evaluate(() => chrome.storage.local.set({ supportSnoozedAt: Date.now() - 366 * 864e5 }));
+  const restored = await opt.evaluate(async () => chrome.storage.local.get(['installedAt', 'supportSnoozedAt']));
+  check('donation state survives a reinstall via chrome.storage.sync', !c.on && restored.installedAt < Date.now() - 21 * 864e5 && restored.supportSnoozedAt > Date.now() - 6e4, JSON.stringify(restored)); await c.l.close();
+  check('stays hidden for a year after "Not now"', !c.on && (await opt.evaluate(async () => (await chrome.storage.local.get('supportSnoozedAt')).supportSnoozedAt > Date.now() - 6e4)));
+  await c.l.close().catch(() => {}); // Chrome may already have discarded this background tab
+  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ supportSnoozedAt: Date.now() - 366 * 864e5 }), chrome.storage.sync.set({ supportSnoozedAt: Date.now() - 366 * 864e5 })]));
   c = await cardShown();
   check('asks again after a year', c.on);
   await upload(c.l, '#dz', files.text);
@@ -484,8 +489,9 @@ try {
   await donatePage.click('#donate');
   await donatePage.waitForSelector('body[data-done]', { timeout: 10000 }).catch(() => {});
   const sd = await supporterDays();
+  check('supporter token is synced to other computers', !!(await opt.evaluate(async () => (await chrome.storage.sync.get('supporterToken')).supporterToken)));
   check('donation site hands a supporter token to the extension', sd > 364 && sd < 366, `${sd.toFixed(1)} days, page says: ${await donatePage.$eval('#status', (e) => e.textContent)}`);
-  await opt.evaluate(() => chrome.storage.local.set({ supportSnoozedAt: Date.now() - 400 * 864e5 }));
+  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ supportSnoozedAt: Date.now() - 400 * 864e5 }), chrome.storage.sync.set({ supportSnoozedAt: Date.now() - 400 * 864e5 })]));
   c = await cardShown();
   check('supporters do not see the card for a year', !c.on); await c.l.close();
   await opt.reload(); await sleep(500);
