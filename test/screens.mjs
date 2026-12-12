@@ -1,5 +1,5 @@
 import puppeteer from 'puppeteer-core';
-const ext = '/home/user/localpdf/dist', out = process.argv[2], pdf = process.argv[3];
+const ext = new URL('../dist', import.meta.url).pathname, out = process.argv[2], pdf = process.argv[3];
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`], defaultViewport: { width: 1440, height: 900 } });
 const id = new URL((await b.waitForTarget(t => t.type() === 'service_worker')).url()).host;
 const p = await b.newPage(); await p.bringToFront();

@@ -54,7 +54,7 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     state.pdf = pdf; state.name = name; state.redactions.clear(); state.dirty = false;
     pdfViewer.setDocument(pdf);
     linkService.setDocument(pdf, null);
-    document.title = `${name} – Local PDF`;
+    document.title = `${name} – Offline PDF Editor`;
     $('#empty').hidden = true;
     document.body.classList.remove('no-doc');
     $('#pageCount').textContent = `/ ${pdf.numPages}`;
@@ -419,10 +419,10 @@ if (params0.get('draft')) {
   // Opened inside a web page by the PDF-link takeover script. The script fetched the PDF
   // the browser was already showing and hands us the bytes; we never touch the network.
   addEventListener('message', (e) => {
-    if (e.source !== window.parent || e.data?.type !== 'localpdf:file') return;
+    if (e.source !== window.parent || e.data?.type !== 'offlinepdf:file') return;
     openBytes(new Uint8Array(e.data.buffer), e.data.name || 'document.pdf');
   });
-  window.parent.postMessage({ type: 'localpdf:ready' }, '*');
+  window.parent.postMessage({ type: 'offlinepdf:ready' }, '*');
 } else showRecent();
 
 // ---------- landing ----------
@@ -433,12 +433,12 @@ async function renderDefaultCta() {
   const b = $('#ctaDefault');
   b.classList.toggle('is-default', on);
   b.innerHTML = icon(on ? 'check' : 'monitor-check') + (on ? 'Default PDF viewer' : 'Make default PDF viewer');
-  $('#defaultNote').innerHTML = on ? 'PDFs you open in Chrome now open here. <a href="options.html" target="_blank">Change in Settings</a>' : 'Open every PDF link in Local PDF. Chrome will ask for permission to read the PDFs you open.';
+  $('#defaultNote').innerHTML = on ? 'PDFs you open in Chrome now open here. <a href="options.html" target="_blank">Change in Settings</a>' : 'Open every PDF link in Offline PDF Editor. Chrome will ask for permission to read the PDFs you open.';
 }
 $('#ctaDefault').onclick = async () => {
   if (await isDefaultViewer()) return chrome.runtime.openOptionsPage();
   const ok = await setDefaultViewer(true);
-  toast(ok ? 'Done. PDFs you open in Chrome will now open in Local PDF.' : 'Chrome did not grant access, so nothing changed.', ok ? 'ok' : 'error');
+  toast(ok ? 'Done. PDFs you open in Chrome will now open in Offline PDF Editor.' : 'Chrome did not grant access, so nothing changed.', ok ? 'ok' : 'error');
   renderDefaultCta();
 };
 if (window.parent === window) renderDefaultCta();

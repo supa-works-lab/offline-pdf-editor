@@ -9,7 +9,7 @@ import { PDFDocument, StandardFonts, PDFName } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const tmp = fs.mkdtempSync('/tmp/localpdf-e2e-');
+const tmp = fs.mkdtempSync('/tmp/offline-pdf-e2e-');
 const dl = path.join(tmp, 'downloads');
 fs.mkdirSync(dl);
 const results = [];
@@ -331,10 +331,10 @@ try {
   const frame = (await tk.$('iframe')) && (await (await tk.$('iframe')).contentFrame());
   let tkOk = false;
   if (frame) tkOk = await frame.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 }).then(() => true).catch(() => false);
-  check('takeover opens tab PDFs in Local PDF viewer', tkOk && (await tk.title()) === 'report.pdf');
+  check('takeover opens tab PDFs in Offline PDF Editor viewer', tkOk && (await tk.title()) === 'report.pdf');
   const land = await newPage(extUrl('viewer.html'));
   await land.waitForSelector('#ctaDefault.is-default', { timeout: 3000 }).catch(() => {});
-  check('start screen shows Local PDF as default viewer', !!(await land.$('#ctaDefault.is-default')) && (await land.$$('.feature')).length === 9);
+  check('start screen shows Offline PDF Editor as default viewer', !!(await land.$('#ctaDefault.is-default')) && (await land.$$('.feature')).length === 9);
   await land.close();
 
   // ---------- subscription renewal ----------
@@ -359,7 +359,7 @@ try {
   check('licence page hands the renewed key to the extension', days > 30 && days < 36, `${days.toFixed(1)} days, page says: ${await renewPage.$eval('#status', (e) => e.textContent)}`);
   await v3.bringToFront();
   await v3.waitForFunction(() => document.querySelector('#renewBtn').hidden, { timeout: 5000 }).then(() => check('renew button hides after renewal', true)).catch(() => check('renew button hides after renewal', false));
-  const send = (key) => renewPage.evaluate((ext, key) => new Promise((r) => chrome.runtime.sendMessage(ext, { type: 'localpdf:licence', key }, (x) => r(x || { ok: false, error: chrome.runtime.lastError?.message }))), extId, key);
+  const send = (key) => renewPage.evaluate((ext, key) => new Promise((r) => chrome.runtime.sendMessage(ext, { type: 'offlinepdf:licence', key }, (x) => r(x || { ok: false, error: chrome.runtime.lastError?.message }))), extId, key);
   const forged = await send('eyJwbGFuIjoicHJvIiwiZXhwIjoiMjA5OS0wMS0wMSJ9.' + 'A'.repeat(86));
   check('forged key from licence page rejected', forged.ok === false && /Signature/.test(forged.error), JSON.stringify(forged));
   const shorter = await send(makeKey('--name Sub --email sub@example.com --days 2'));

@@ -119,7 +119,7 @@ export async function mountRenewButton(btn, { always = false } = {}) {
     btn.hidden = !show;
     btn.classList.toggle('warn', l.state === 'expired');
     btn.textContent = l.state === 'expired' ? (l.renewable ? 'Pro expired: Renew' : 'Get Pro') : l.state === 'expiring' ? `Renew Pro (${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'} left)` : l.pro ? 'Manage licence' : 'Get Pro';
-    btn.title = 'Opens the Local PDF licence page in a new tab. Your new key is sent back to the extension and checked on this device.';
+    btn.title = 'Opens the Offline PDF Editor licence page in a new tab. Your new key is sent back to the extension and checked on this device.';
   };
   btn.addEventListener('click', () => openRenewPage(btn.classList.contains('warn') ? 'expired' : 'renew'));
   chrome.storage.onChanged.addListener((c) => { if (c.licenseKey || c.trialStart) render(); });

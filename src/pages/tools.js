@@ -276,6 +276,6 @@ $('#batchRun').onclick = () => guard($('#batchRun'), batchProg, async () => {
       }
     } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
   }
-  downloadBlob(zipFiles(results), `local-pdf-batch-${op}.zip`, 'application/zip');
+  downloadBlob(zipFiles(results), `offline-pdf-batch-${op}.zip`, 'application/zip');
   toast(op.startsWith('compress') ? `Done. Saved ${fmtBytes(Math.max(0, saved))} in total.` : `Done: ${batch.length} files processed.`, 'ok');
 });

@@ -14,10 +14,10 @@ function showManual(key, why) {
 
 function sendToExtension(key) {
   if (!/^[a-p]{32}$/.test(extId || '') || !globalThis.chrome?.runtime?.sendMessage) return showManual(key, 'Open this page from the extension\'s Renew button to install the key automatically.');
-  chrome.runtime.sendMessage(extId, { type: 'localpdf:licence', key }, (resp) => {
+  chrome.runtime.sendMessage(extId, { type: 'offlinepdf:licence', key }, (resp) => {
     if (chrome.runtime.lastError || !resp?.ok) return showManual(key, 'The extension did not accept the key: ' + (chrome.runtime.lastError?.message || resp?.error || 'no answer'));
     const until = resp.exp ? ' until ' + new Date(resp.exp).toLocaleDateString() : '';
-    status(`Done. Local PDF Pro is active${until}. You can close this tab.`, 'ok');
+    status(`Done. Offline PDF Editor Pro is active${until}. You can close this tab.`, 'ok');
     document.body.dataset.done = '1';
   });
 }

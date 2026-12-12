@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Local PDF – Settings</title>
+<title>Offline PDF Editor – Settings</title>
 <link rel="stylesheet" href="common.css">
 <style>
   main { max-width:780px; margin:32px auto; padding:0 16px; }
@@ -21,16 +21,16 @@
 <script type="module" src="options.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/icon32.png" alt=""><span>Local <b>PDF</b></span></a><span class="crumb">Settings</span><span class="spacer"></span><a href="viewer.html"><button class="ghost" data-icon="file-text">Viewer</button></a><a href="tools.html"><button class="ghost" data-icon="wrench">Tools</button></a><button id="netlog" class="netbtn"></button></header>
+<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/icon32.png" alt=""><span>Offline <b>PDF</b> Editor</span></a><span class="crumb">Settings</span><span class="spacer"></span><a href="viewer.html"><button class="ghost" data-icon="file-text">Viewer</button></a><a href="tools.html"><button class="ghost" data-icon="wrench">Tools</button></a><button id="netlog" class="netbtn"></button></header>
 <main>
   <section id="welcome" hidden>
-    <h2>Welcome to Local PDF</h2>
+    <h2>Welcome to Offline PDF Editor</h2>
     <p>Your PDFs are opened, edited and converted on this computer. The extension has no permission to reach the internet from its editor, so there is nothing to upload to. Click the toolbar icon to open the viewer, or open the <a href="tools.html">Tools</a> page to merge, split or compress files.</p>
   </section>
   <section>
     <h2 data-icon="monitor-check">Default PDF viewer</h2>
-    <label class="switch"><input id="takeover" type="checkbox"> Open PDF links in Local PDF instead of Chrome's viewer</label>
-    <p class="muted">When a tab shows a PDF, Local PDF re-reads that same file from the tab and opens it in its own viewer, so you can annotate, sign and fill it right away. Chrome will ask you to allow access to sites, because the extension has to be able to read the PDF the tab is showing. Turning this off removes the access again. For PDFs on your disk (<code>file://</code>), also switch on "Allow access to file URLs" on the extension's details page.</p>
+    <label class="switch"><input id="takeover" type="checkbox"> Open PDF links in Offline PDF Editor instead of Chrome's viewer</label>
+    <p class="muted">When a tab shows a PDF, Offline PDF Editor re-reads that same file from the tab and opens it in its own viewer, so you can annotate, sign and fill it right away. Chrome will ask you to allow access to sites, because the extension has to be able to read the PDF the tab is showing. Turning this off removes the access again. For PDFs on your disk (<code>file://</code>), also switch on "Allow access to file URLs" on the extension's details page.</p>
     <div id="takeoverStatus" class="status"></div>
   </section>
   <section id="licence">
@@ -49,7 +49,7 @@
       <li>All engines (pdf.js, pdf-lib, Tesseract OCR) ship inside the extension. Nothing is downloaded at runtime.</li>
       <li>The network indicator in every page's top bar lists any request that left the device. It should always read 0.</li>
     </ul>
-    <p class="muted">To check for yourself: read <code>manifest.json</code>, or open DevTools → Network on any Local PDF page while you work.</p>
+    <p class="muted">To check for yourself: read <code>manifest.json</code>, or open DevTools → Network on any Offline PDF Editor page while you work.</p>
   </section>
   <section>
     <h2 data-icon="hard-drive">Data stored on this device</h2>

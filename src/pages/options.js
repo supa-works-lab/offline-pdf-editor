@@ -18,7 +18,7 @@ async function refreshTakeover() {
   const { takeover = false } = await chrome.storage.local.get('takeover');
   const granted = await chrome.permissions.contains(ALL);
   $('#takeover').checked = takeover && granted;
-  $('#takeoverStatus').textContent = takeover && granted ? 'On. PDFs you open in a tab will appear in Local PDF.' : 'Off. Chrome\'s own viewer handles PDF links.';
+  $('#takeoverStatus').textContent = takeover && granted ? 'On. PDFs you open in a tab will appear in Offline PDF Editor.' : 'Off. Chrome\'s own viewer handles PDF links.';
   $('#takeoverStatus').className = 'status ' + (takeover && granted ? 'ok' : 'muted');
 }
 $('#takeover').addEventListener('change', async (e) => {

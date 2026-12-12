@@ -1,4 +1,4 @@
-/* Local PDF design system */
+/* Offline PDF Editor design system */
 [hidden] { display:none !important; }
 :root {
   --bg:#f5f6fa; --panel:#ffffff; --panel-2:#f0f2f7; --ink:#141824; --muted:#6a7183; --line:#e4e7ef;

@@ -50,7 +50,7 @@ export async function ocrPdf(bytes, { skipPagesWithText = true, dpi = 200 } = {}
   const pdf = await loadPdf(bytes.slice()).promise;
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
   const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontKey = 'LocalPdfOcrF';
+  const fontKey = 'OfflinePdfOcrF';
   const worker = await getOcrWorker();
   const pages = doc.getPages();
   let ocred = 0, words = 0;
@@ -126,6 +126,6 @@ export async function applyRedactions(bytes, redactions, { dpi = 200 } = {}, onP
   const clean = await PDFDocument.create();
   const copied = await clean.copyPages(doc, doc.getPageIndices());
   copied.forEach((p) => clean.addPage(p));
-  clean.setProducer('Local PDF'); clean.setCreator('Local PDF');
+  clean.setProducer('Offline PDF Editor'); clean.setCreator('Offline PDF Editor');
   return clean.save({ useObjectStreams: true });
 }

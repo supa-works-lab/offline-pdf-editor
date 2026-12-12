@@ -1,7 +1,7 @@
 import { acceptIncomingKey, ensureTrialStarted, LICENCE_ORIGIN } from './lib/license.js';
 
 // Service worker: opens the viewer, and (only if the user opts in) registers the PDF takeover script.
-const TAKEOVER_ID = 'localpdf-takeover';
+const TAKEOVER_ID = 'offlinepdf-takeover';
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') }));
 
@@ -43,8 +43,8 @@ chrome.runtime.onMessage.addListener((msg, _s, reply) => {
 // signature verifies offline, it is unexpired, and it does not shorten the current licence.
 chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
   if (sender.origin !== LICENCE_ORIGIN) { reply({ ok: false, error: 'Origin not allowed' }); return; }
-  if (msg?.type === 'localpdf:hello') { reply({ ok: true, version: chrome.runtime.getManifest().version }); return; }
-  if (msg?.type === 'localpdf:licence' && typeof msg.key === 'string' && msg.key.length < 4096) {
+  if (msg?.type === 'offlinepdf:hello') { reply({ ok: true, version: chrome.runtime.getManifest().version }); return; }
+  if (msg?.type === 'offlinepdf:licence' && typeof msg.key === 'string' && msg.key.length < 4096) {
     acceptIncomingKey(msg.key).then(reply, (e) => reply({ ok: false, error: e.message }));
     return true;
   }

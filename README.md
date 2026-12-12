@@ -1,4 +1,4 @@
-# Local PDF
+# Offline PDF Editor
 
 A Chrome extension (Manifest V3) that views, annotates, fills, signs, merges, splits, compresses, OCRs and redacts PDFs **entirely on the user's device**. No document, page or byte is uploaded anywhere.
 
@@ -8,7 +8,7 @@ A Chrome extension (Manifest V3) that views, annotates, fills, signs, merges, sp
 |---|---|---|
 | Start screen with local-mode pitch, Open and Make-default buttons | Free | – |
 | Viewer: open files, search, zoom, rotate, thumbnails, recent files | Free | pdf.js (Apache-2.0) |
-| Open PDF links in Local PDF instead of Chrome's viewer (opt-in) | Free | content script + pdf.js |
+| Open PDF links in Offline PDF Editor instead of Chrome's viewer (opt-in) | Free | content script + pdf.js |
 | Highlight, text, freehand drawing, images, drawn or typed signatures | Free | pdf.js annotation editor |
 | Fill and save AcroForm forms | Free | pdf.js |
 | Merge, reorder, rotate, delete pages; split; images to PDF | Free (5 files / 50 pages / 20 images per job) | pdf-lib (MIT) in a Web Worker |
@@ -26,7 +26,7 @@ Drafts and recent files live in the Origin Private File System; saved signatures
 ```bash
 npm install
 npm run build          # writes dist/
-npm run package        # writes local-pdf.zip for the Web Store
+npm run package        # writes offline-pdf-editor.zip for the Web Store
 npm test               # end-to-end tests in headless Chrome (needs Chrome at /usr/bin/google-chrome)
 ```
 
@@ -40,7 +40,7 @@ On first install the extension stores a trial start date (on the device only) an
 
 Keys are `base64url(JSON payload).base64url(Ed25519 signature)`, verified offline against the public key in `src/lib/license.js`. Subscription keys carry `exp` (default 35 days); perpetual keys have none.
 
-**Renewal flow.** From 7 days before `exp` (and after it), the viewer, tools and settings show a **Renew** button. It opens `renewUrl?ext=<extension id>` in a new tab. After the user signs in or pays there, the page calls `chrome.runtime.sendMessage(ext, { type: 'localpdf:licence', key })`. Chrome delivers it only from the origin in `externally_connectable`. The extension checks the signature, rejects expired keys and keys that would shorten the licence, then stores the key. Open pages pick up the new key immediately. If the hand-off fails (another browser, or the page was opened directly), the page shows the key to paste in Settings instead.
+**Renewal flow.** From 7 days before `exp` (and after it), the viewer, tools and settings show a **Renew** button. It opens `renewUrl?ext=<extension id>` in a new tab. After the user signs in or pays there, the page calls `chrome.runtime.sendMessage(ext, { type: 'offlinepdf:licence', key })`. Chrome delivers it only from the origin in `externally_connectable`. The extension checks the signature, rejects expired keys and keys that would shorten the licence, then stores the key. Open pages pick up the new key immediately. If the hand-off fails (another browser, or the page was opened directly), the page shows the key to paste in Settings instead.
 
 **Configure** the licence site in `licence.config.json` (`origin`, `renewUrl`), or at build time with `LICENCE_ORIGIN=... LICENCE_RENEW_URL=... npm run build`.
 

@@ -1,11 +1,11 @@
-# Security one-pager: how to verify that Local PDF sends nothing out
+# Security one-pager: how to verify that Offline PDF Editor sends nothing out
 
-**Claim:** documents opened in Local PDF are processed only on the device. The extension has no server, and its editor pages cannot reach one.
+**Claim:** documents opened in Offline PDF Editor are processed only on the device. The extension has no server, and its editor pages cannot reach one.
 
 ## Check 1: `manifest.json`
 
 - `permissions`: `storage`, `unlimitedStorage`, `scripting`. None of these grants network access.
-- No `host_permissions`. The only site access is **optional** (`optional_host_permissions`) and is requested only when the user switches on "Open PDF links in Local PDF". Turning it off removes it again.
+- No `host_permissions`. The only site access is **optional** (`optional_host_permissions`) and is requested only when the user switches on "Open PDF links in Offline PDF Editor". Turning it off removes it again.
 - `content_security_policy.extension_pages` applies to every extension page and worker:
   ```
   default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: data:;
