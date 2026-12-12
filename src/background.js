@@ -1,4 +1,4 @@
-import { acceptIncomingKey, ensureTrialStarted, LICENCE_ORIGIN } from './lib/license.js';
+import { acceptSupporterToken, ensureInstalledAt, DONATE } from './lib/supporter.js';
 
 // Service worker: opens the viewer, and (only if the user opts in) registers the PDF takeover script.
 const TAKEOVER_ID = 'offlinepdf-takeover';
@@ -6,7 +6,7 @@ const TAKEOVER_ID = 'offlinepdf-takeover';
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') }));
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  await ensureTrialStarted(); // 90-day full trial starts on first install
+  await ensureInstalledAt(); // local only: used to wait a few weeks before the first donation reminder
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html?welcome=1') });
   await syncTakeover();
 });
@@ -38,14 +38,14 @@ chrome.runtime.onMessage.addListener((msg, _s, reply) => {
   if (msg?.type === 'syncTakeover') { syncTakeover().then(() => reply(true)); return true; }
 });
 
-// Licence handoff from the licence website (manifest: externally_connectable, limited to that one origin).
-// The website pushes a key to us; we never call out. The key is accepted only if its Ed25519
-// signature verifies offline, it is unexpired, and it does not shorten the current licence.
+// Supporter-token handoff from the donation website (manifest: externally_connectable, limited to that one
+// origin). The website pushes a token to us; we never call out. It is accepted only if its Ed25519
+// signature verifies offline and it is unexpired. All it does is hide the yearly donation card.
 chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
-  if (sender.origin !== LICENCE_ORIGIN) { reply({ ok: false, error: 'Origin not allowed' }); return; }
+  if (sender.origin !== DONATE.origin) { reply({ ok: false, error: 'Origin not allowed' }); return; }
   if (msg?.type === 'offlinepdf:hello') { reply({ ok: true, version: chrome.runtime.getManifest().version }); return; }
-  if (msg?.type === 'offlinepdf:licence' && typeof msg.key === 'string' && msg.key.length < 4096) {
-    acceptIncomingKey(msg.key).then(reply, (e) => reply({ ok: false, error: e.message }));
+  if (msg?.type === 'offlinepdf:supporter' && typeof msg.token === 'string' && msg.token.length < 4096) {
+    acceptSupporterToken(msg.token).then(reply, (e) => reply({ ok: false, error: e.message }));
     return true;
   }
   reply({ ok: false, error: 'Unknown message' });

@@ -17,11 +17,11 @@ const check = (name, ok, info = '') => { results.push({ name, ok }); console.log
 
 // Test build: same as dist, plus host permission so the opt-in takeover can be tested without a prompt
 const ext = path.join(tmp, 'ext');
-// test build: the licence website is the example site on localhost:8767
-execSync('node build.mjs', { cwd: root, env: { ...process.env, OUTDIR: ext, LICENCE_ORIGIN: 'http://localhost:8767', LICENCE_RENEW_URL: 'http://localhost:8767/renew' }, stdio: 'ignore' });
-const licenceSite = (await import('node:child_process')).spawn('node', [path.join(root, 'examples/licence-site/server.mjs')], { env: { ...process.env, PORT: '8767' }, stdio: 'ignore' });
+// test build: the donation website is the example site on localhost:8767 (demo provider)
+execSync('node build.mjs', { cwd: root, env: { ...process.env, OUTDIR: ext, DONATE_ORIGIN: 'http://localhost:8767', DONATE_URL: 'http://localhost:8767/donate' }, stdio: 'ignore' });
+const donationSite = (await import('node:child_process')).spawn('node', [path.join(root, 'examples/donation-site/server.mjs')], { env: { ...process.env, PORT: '8767' }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
-const makeKey = (args) => execSync(`node ${path.join(root, 'scripts/make-license.mjs')} ${args}`).toString().trim();
+const makeToken = (args = '') => execSync(`node ${path.join(root, 'scripts/make-token.mjs')} ${args}`).toString().trim();
 const man = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json')));
 man.host_permissions = ['<all_urls>'];
 fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(man));
@@ -98,14 +98,15 @@ const browser = await puppeteer.launch({
 });
 const swTarget = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'));
 const extId = new URL(swTarget.url()).host;
+// one browser-level session for downloads: page sessions reset the setting when their page closes
+const browserCdp = await browser.target().createCDPSession();
+await browserCdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl, eventsEnabled: true });
 const extUrl = (p) => `chrome-extension://${extId}/${p}`;
 const consoleErrors = [];
 const externalRequests = [];
 
 async function newPage(url) {
   const page = await browser.newPage();
-  const cdp = await page.createCDPSession();
-  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl, eventsEnabled: true });
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${url}: ${m.text()}`); });
   page.on('pageerror', (e) => consoleErrors.push(`${url}: ${e.message}`));
   page.on('request', (r) => { const u = r.url(); if (!/^(chrome-extension|chrome|blob|data):/.test(u) && !u.startsWith('http://localhost:876')) externalRequests.push(u); });
@@ -193,29 +194,37 @@ try {
   await v2.waitForSelector('#recent .item', { timeout: 5000 }).then(() => check('recent files kept in OPFS', true)).catch(() => check('recent files kept in OPFS', false));
   await v2.close();
 
-  // 90-day trial: everything unlocked, nothing promoted
-  check('trial: no PRO badges or Get Pro button', await v.evaluate(() => document.documentElement.dataset.plan === 'trial' && [...document.querySelectorAll('.pro-badge')].every((b) => !b.offsetParent) && document.querySelector('#renewBtn').hidden));
-  await v.click('#btnRedact');
-  await v.waitForSelector('body.redacting', { timeout: 3000 }).catch(() => {});
-  check('trial: Pro features work without a key', (await v.evaluate(() => document.body.classList.contains('redacting'))) && !(await v.$('dialog[open]')));
-  await v.click('#redactDone');
-  // trial over: free plan, Pro gated, Get Pro offered
-  await v.evaluate(() => chrome.storage.local.set({ trialStart: Date.now() - 91 * 864e5 }));
-  await v.waitForSelector('#renewBtn:not([hidden])', { timeout: 3000 }).catch(() => {});
-  check('after trial: PRO badges and Get Pro appear', await v.evaluate(() => document.documentElement.dataset.plan === 'free' && /Get Pro/.test(document.querySelector('#renewBtn').textContent)));
-  await v.click('#btnRedact');
-  await sleep(300);
-  check('after trial: redaction gated without licence', !!(await v.$('dialog[open]')));
-  await v.keyboard.press('Escape');
-  const key = execSync(`node ${path.join(root, 'scripts/make-license.mjs')} Tester t@example.com pro`).toString().trim();
+  // everything is free: no Pro badges, gates or licence UI anywhere
+  check('all features free: no PRO badges, no licence UI', await v.evaluate(() => !document.querySelector('.pro-badge, #renewBtn') && !document.documentElement.dataset.plan));
   const opt = await newPage(extUrl('options.html'));
-  await opt.type('#licenseKey', key);
-  await opt.click('#saveKey');
-  await opt.waitForFunction(() => /Active: PRO/.test(document.querySelector('#licenseStatus').textContent), { timeout: 5000 }).then(() => check('licence verified offline (Ed25519)', true)).catch(async () => check('licence verified offline (Ed25519)', false, await opt.$eval('#licenseStatus', (e) => e.textContent)));
-  await opt.evaluate(() => { document.querySelector('#licenseKey').value = 'eyJwbGFuIjoicHJvIn0.AAAA'; });
-  await opt.click('#saveKey');
-  await sleep(300);
-  check('forged licence rejected', (await opt.evaluate(async () => (await chrome.storage.local.get('licenseKey')).licenseKey)).startsWith(key.slice(0, 20)));
+  check('settings: Support section instead of licence', !!(await opt.$('#support')) && !(await opt.$('#licence, #licenseKey')) && /AGPL|Affero/.test(await opt.$eval('#about', (e) => e.textContent).catch(() => '')));
+
+  // yearly pay-what-you-want card
+  const cardShown = async () => { const l = await newPage(extUrl('viewer.html')); await sleep(600); const on = await l.evaluate(() => !!document.querySelector('#supportCard:not([hidden]) .support-card')); return { l, on }; };
+  let c = await cardShown();
+  check('donation card hidden right after install', !c.on); await c.l.close();
+  await opt.evaluate(() => chrome.storage.local.set({ installedAt: Date.now() - 22 * 864e5, opens: 2 }));
+  c = await cardShown();
+  check('donation card waits for some real use', !c.on); await c.l.close();
+  await opt.evaluate(() => chrome.storage.local.set({ opens: 6 }));
+  c = await cardShown();
+  check('donation card appears after 3 weeks of use, on the start screen', c.on && (await c.l.$$('.sc-amt')).length === 5 && /Not now/.test(await c.l.$eval('.sc-close', (e) => e.textContent)));
+  await c.l.click('.sc-close');
+  check('"Not now" hides it', await c.l.evaluate(() => document.querySelector('#supportCard').hidden));
+  await c.l.close();
+  c = await cardShown();
+  check('stays hidden for a year after "Not now"', !c.on && (await opt.evaluate(async () => (await chrome.storage.local.get('supportSnoozedAt')).supportSnoozedAt > Date.now() - 6e4))); await c.l.close();
+  await opt.evaluate(() => chrome.storage.local.set({ supportSnoozedAt: Date.now() - 366 * 864e5 }));
+  c = await cardShown();
+  check('asks again after a year', c.on);
+  await upload(c.l, '#dz', files.text);
+  await c.l.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });
+  check('never shown while a document is open', await c.l.evaluate(() => !document.querySelector('#supportCard').offsetParent));
+  await c.l.close();
+  await opt.evaluate(() => { document.querySelector('#supporterToken').value = 'eyJ0eXAiOiJzdXBwb3J0ZXIiLCJleHAiOiIyMDk5LTAxLTAxIn0.AAAA'; document.querySelector('details').open = true; });
+  await opt.click('#saveToken'); await sleep(300);
+  check('forged supporter token rejected', !(await opt.evaluate(async () => (await chrome.storage.local.get('supporterToken')).supporterToken)));
+  await v.bringToFront();
 
   // redaction
   await v.bringToFront();
@@ -234,7 +243,20 @@ try {
   const red = await waitDownload(/text-redacted\.pdf$/);
   const rt = await pdfText(red);
   check('redacted text removed from file', !rt.pages.join(' ').includes('SECRET') && rt.pages[0].includes('Hello page 1') && rt.pages[2].includes('Hello page 3'), JSON.stringify(rt.pages));
-  check('redacted file has no leftover secret bytes', !Buffer.from(red).toString('latin1').includes('SECRET') && !(await PDFDocument.load(red)).getTitle());
+  check('true redaction: rest of the redacted page stays selectable text', rt.pages[1].includes('Hello page 2'), rt.pages[1]);
+  const mu = await import('mupdf');
+  const redRaw = Buffer.from(mu.PDFDocument.openDocument(red, 'application/pdf').asPDF().saveToBuffer('decompress=yes').asUint8Array()).toString('latin1');
+  check('redacted file has no leftover secret bytes (decompressed)', !redRaw.includes('SECRET') && !redRaw.includes('Fixture title'));
+  // apply in place, with undo
+  await v.click('#btnRedact');
+  await v.waitForSelector('body.redacting .redact-layer');
+  const pg1 = await (await v.$('.page[data-page-number="1"]')).boundingBox();
+  const s1 = pg1.width / 612;
+  await v.mouse.move(pg1.x + 60 * s1, pg1.y + 70 * s1); await v.mouse.down(); await v.mouse.move(pg1.x + 400 * s1, pg1.y + 100 * s1, { steps: 5 }); await v.mouse.up();
+  await v.click('#redactApply');
+  await v.waitForFunction(() => document.querySelector('#busy').hidden && !document.body.classList.contains('redacting'), { timeout: 60000 }); await sleep(700);
+  const ip = await v.evaluate(async () => { const d = PDFViewerApplication.pdfViewer.pdfDocument; return (await (await d.getPage(1)).getTextContent()).items.map((t) => t.str).join(' '); });
+  check('apply redactions in place (no save needed)', !ip.includes('Hello page 1') && ip.includes('Nothing to hide here'), ip);
 
   // ---------- in-editor tools and content editing ----------
   await v.bringToFront();
@@ -295,6 +317,56 @@ try {
   await v.click('[data-tool="compress"]'); await settle();
   const sizeAfter = (await v.evaluate(() => PDFViewerApplication.state.bytes.length));
   check('panel: compress the open PDF', sizeAfter < sizeBefore * 0.5, `${sizeBefore} -> ${sizeAfter}`);
+
+  // ---------- MuPDF tools: Unicode text, clean-up, passwords ----------
+  await upload(v, '#dz', files.text);
+  await v.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });
+  await v.evaluate(() => { PDFViewerApplication.pdfViewer.currentScaleValue = '1'; PDFViewerApplication.pdfViewer.currentPageNumber = 1; });
+  await sleep(600);
+  await v.click('#btnEditText');
+  await v.waitForSelector('.page[data-page-number="1"] .ce-text[data-text="Nothing to hide here"]', { timeout: 8000 });
+  await v.click('.page[data-page-number="1"] .ce-text[data-text="Nothing to hide here"]');
+  await v.keyboard.type('Привет, 世界');
+  await v.keyboard.press('Enter');
+  await settle();
+  pt = await pageTexts();
+  check('edit text with Cyrillic and Chinese (MuPDF font, still searchable)', pt[0].replace(/\s/g, '').includes('Привет,世界') && !pt[0].includes('Nothing to hide'), pt[0]);
+  await v.click('#modeDone');
+  if (await v.$('#toolsPanel[hidden]')) await v.click('#btnTools');
+  await v.click('[data-tool="clean"]'); await settle();
+  check('panel: clean up keeps the content', (await pageTexts())[2].includes('Hello page 3'));
+  await v.type('#tpPw', 's3cret');
+  await v.click('#tpNoCopy');
+  await v.click('[data-tool="protect"]');
+  check('panel: password shown as set', await v.evaluate(() => !document.querySelector('#tpPwState').hidden));
+  await v.click('#btnSave');
+  const enc = await waitDownload(/text\.pdf$/);
+  let encOpen = 'opened without password';
+  try { await pdfjs.getDocument({ data: new Uint8Array(enc), verbosity: 0 }).promise; } catch (e) { encOpen = e.name; }
+  const encText = await pdfjs.getDocument({ data: new Uint8Array(enc), password: 's3cret', verbosity: 0 }).promise.then(async (d) => (await (await d.getPage(3)).getTextContent()).items.map((t) => t.str).join(' '));
+  check('saved file is AES-256 password protected', encOpen === 'PasswordException' && encText.includes('Hello page 3') && Buffer.from(enc).toString('latin1').includes('/AESV3'), encOpen);
+  fs.writeFileSync(path.join(tmp, 'locked.pdf'), enc);
+  await upload(v, '#dz', path.join(tmp, 'locked.pdf'));
+  await v.waitForSelector('dialog.pw-dialog input', { timeout: 15000 });
+  await v.type('dialog.pw-dialog input', 'wrong');
+  await v.keyboard.press('Enter');
+  await v.waitForSelector('dialog.pw-dialog .err:not([hidden])', { timeout: 10000 });
+  check('wrong password asks again', true);
+  await v.type('dialog.pw-dialog input', 's3cret');
+  await v.keyboard.press('Enter');
+  await v.waitForSelector('.page[data-page-number="3"]', { timeout: 15000 });
+  await settle();
+  check('open a protected PDF with its password, editable', (await pageTexts())[2].includes('Hello page 3') && await v.evaluate(() => !document.querySelector('#tpPwState').hidden));
+  await v.click('[data-tool="rotR"]'); await settle();
+  await v.click('#btnSave');
+  const enc2 = await waitDownload(/locked\.pdf$/);
+  let enc2Open = 'opened without password';
+  try { await pdfjs.getDocument({ data: new Uint8Array(enc2), verbosity: 0 }).promise; } catch (e) { enc2Open = e.name; }
+  check('edited protected PDF keeps its password', enc2Open === 'PasswordException');
+  await v.click('[data-tool="unprotect"]');
+  await v.click('#btnSave');
+  const dec = await waitDownload(/locked\.pdf$/);
+  check('remove password', (await pdfText(dec)).num === 3);
 
   // ---------- tools ----------
   const t = await newPage(extUrl('tools.html#organize'));
@@ -394,44 +466,39 @@ try {
   check('takeover opens tab PDFs in Offline PDF Editor viewer', tkOk && (await tk.title()) === 'report.pdf');
   const land = await newPage(extUrl('viewer.html'));
   await land.waitForSelector('#ctaDefault.is-default', { timeout: 3000 }).catch(() => {});
-  check('start screen shows Offline PDF Editor as default viewer', !!(await land.$('#ctaDefault.is-default')) && (await land.$$('.feature')).length === 9);
+  check('start screen shows Offline PDF Editor as default viewer', !!(await land.$('#ctaDefault.is-default')) && (await land.$$('.feature')).length === 11);
   await land.close();
 
-  // ---------- subscription renewal ----------
+  // ---------- yearly donation + supporter token ----------
   const real = JSON.parse(fs.readFileSync(path.join(root, 'dist/manifest.json')));
-  check('release manifest: no host permissions, one licence origin, CSP unchanged', !real.host_permissions && real.externally_connectable.matches.length === 1 && /connect-src 'self' blob: data:;/.test(real.content_security_policy.extension_pages));
-  const setKey = (k) => opt.evaluate((k) => chrome.storage.local.set({ licenseKey: k }), k);
-  const storedExpDays = () => opt.evaluate(async () => { const k = (await chrome.storage.local.get('licenseKey')).licenseKey; const p = JSON.parse(atob(k.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return p.exp ? (Date.parse(p.exp) - Date.now()) / 864e5 : Infinity; });
-  await setKey(makeKey('--name Sub --email sub@example.com --days 3'));
-  const v3 = await newPage(extUrl('viewer.html'));
-  await v3.waitForSelector('#renewBtn:not([hidden])', { timeout: 5000 }).catch(() => {});
-  const rtxt = await v3.$eval('#renewBtn', (e) => (e.hidden ? '' : e.textContent));
-  check('renew button appears when Pro is about to expire', /Renew Pro \(3 days left\)/.test(rtxt), rtxt);
-  const tabP = new Promise((r) => browser.once('targetcreated', r));
-  await v3.click('#renewBtn');
-  const renewPage = await (await tabP).page();
-  await renewPage.waitForSelector('#email');
-  check('renew opens the licence page with the extension id', renewPage.url().startsWith(`http://localhost:8767/renew?ext=${extId}`), renewPage.url());
-  await renewPage.type('#email', 'sub@example.com');
-  await renewPage.click('#renew');
-  await renewPage.waitForSelector('body[data-done]', { timeout: 10000 }).catch(() => {});
-  const days = await storedExpDays();
-  check('licence page hands the renewed key to the extension', days > 30 && days < 36, `${days.toFixed(1)} days, page says: ${await renewPage.$eval('#status', (e) => e.textContent)}`);
-  await v3.bringToFront();
-  await v3.waitForFunction(() => document.querySelector('#renewBtn').hidden, { timeout: 5000 }).then(() => check('renew button hides after renewal', true)).catch(() => check('renew button hides after renewal', false));
-  const send = (key) => renewPage.evaluate((ext, key) => new Promise((r) => chrome.runtime.sendMessage(ext, { type: 'offlinepdf:licence', key }, (x) => r(x || { ok: false, error: chrome.runtime.lastError?.message }))), extId, key);
-  const forged = await send('eyJwbGFuIjoicHJvIiwiZXhwIjoiMjA5OS0wMS0wMSJ9.' + 'A'.repeat(86));
-  check('forged key from licence page rejected', forged.ok === false && /Signature/.test(forged.error), JSON.stringify(forged));
-  const shorter = await send(makeKey('--name Sub --email sub@example.com --days 2'));
-  check('shorter key cannot replace a longer licence', shorter.ok === false && (await storedExpDays()) > 30, JSON.stringify(shorter));
+  check('release manifest: no host permissions, one donation origin, CSP unchanged', !real.host_permissions && real.externally_connectable.matches.length === 1 && /connect-src 'self' blob: data:;/.test(real.content_security_policy.extension_pages));
+  const supporterDays = () => opt.evaluate(async () => { const k = (await chrome.storage.local.get('supporterToken')).supporterToken; if (!k) return 0; const p = JSON.parse(atob(k.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return (Date.parse(p.exp) - Date.now()) / 864e5; });
+  const v3 = await newPage(extUrl('viewer.html?supportPreview=1'));
+  await v3.waitForSelector('.support-card .sc-amt.suggested', { timeout: 5000 });
+  const tabP = browser.waitForTarget((t) => t.type() === 'page' && t.url().startsWith('http://localhost:8767/donate'), { timeout: 10000 });
+  await v3.click('.support-card .sc-amt.suggested');
+  const donatePage = await (await tabP).page();
+  donatePage.on('request', (r) => { const u = r.url(); if (!u.startsWith('http://localhost:876')) externalRequests.push(u); });
+  await donatePage.waitForSelector('#donate');
+  check('picking an amount opens the donation page with amount and extension id', donatePage.url().startsWith(`http://localhost:8767/donate?amount=5&currency=EUR&ext=${extId}`), donatePage.url());
+  await donatePage.click('#donate');
+  await donatePage.waitForSelector('body[data-done]', { timeout: 10000 }).catch(() => {});
+  const sd = await supporterDays();
+  check('donation site hands a supporter token to the extension', sd > 364 && sd < 366, `${sd.toFixed(1)} days, page says: ${await donatePage.$eval('#status', (e) => e.textContent)}`);
+  await opt.evaluate(() => chrome.storage.local.set({ supportSnoozedAt: Date.now() - 400 * 864e5 }));
+  c = await cardShown();
+  check('supporters do not see the card for a year', !c.on); await c.l.close();
+  await opt.reload(); await sleep(500);
+  check('settings thanks the supporter', /Thank you/.test(await opt.$eval('#supportStatus', (e) => e.textContent)));
+  const send = (token) => donatePage.evaluate((ext, token) => new Promise((r) => chrome.runtime.sendMessage(ext, { type: 'offlinepdf:supporter', token }, (x) => r(x || { ok: false, error: chrome.runtime.lastError?.message }))), extId, token);
+  const forged = await send('eyJ0eXAiOiJzdXBwb3J0ZXIiLCJleHAiOiIyMDk5LTAxLTAxIn0.' + 'A'.repeat(86));
+  check('forged token from the donation page rejected', forged.ok === false && /Signature/.test(forged.error), JSON.stringify(forged));
+  const expired = await send(makeToken('--days -1'));
+  check('expired token rejected', expired.ok === false && /expired/i.test(expired.error), JSON.stringify(expired));
   const other = await newPage('http://localhost:8766/doc-page');
   check('pages on other origins cannot message the extension', await other.evaluate((ext) => typeof chrome === 'undefined' || !chrome.runtime?.sendMessage, extId));
   await other.close();
-  await setKey(makeKey('--name Sub --email sub@example.com --days -1'));
-  await t.bringToFront();
-  await t.goto(extUrl('tools.html#compress'));
-  await t.waitForSelector('#renewBtn:not([hidden])', { timeout: 5000 }).catch(() => {});
-  check('expired subscription turns Pro off and shows Renew', /expired/i.test(await t.$eval('#plan', (e) => e.textContent)) && /Pro expired: Renew/.test(await t.$eval('#renewBtn', (e) => e.textContent)));
+  await donatePage.close(); await v3.close();
 
   // ---------- network ----------
   check('no external network requests', externalRequests.length === 0, externalRequests.join(', '));
@@ -444,7 +511,7 @@ try {
   if (relevant.length) console.log('Console errors:\n  ' + relevant.slice(0, 20).join('\n  '));
   await browser.close();
   server.close();
-  licenceSite.kill();
+  donationSite.kill();
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   process.exit(failed ? 1 : 0);

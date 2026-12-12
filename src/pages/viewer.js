@@ -3,20 +3,18 @@ import { EventBus, PDFViewer, PDFLinkService, PDFFindController } from 'pdfjs-di
 import { $, $$, toast, downloadBlob, baseName, dropZone, fmtBytes } from '../lib/ui.js';
 import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { saveDraft, loadDraft, listDrafts, deleteDraft, newId } from '../lib/drafts.js';
-import { isPro, mountRenewButton, openRenewPage, markPlan } from '../lib/license.js';
+import { mountSupportCard, noteDocumentOpened } from '../lib/supporter.js';
 import { applyIcons, icon } from '../lib/icons.js';
 import { isDefaultViewer, setDefaultViewer } from '../lib/takeover.js';
-import { applyRedactions, ocrPdf, pdfToImages, extractImages } from '../lib/raster.js';
+import { ocrPdf, pdfToImages, extractImages } from '../lib/raster.js';
 import { runOp } from '../lib/pdfops.js';
 import { parseRanges } from '../lib/ui.js';
 import { zipSync } from 'fflate';
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 applyIcons();
-markPlan();
 mountNetLog($('#netlog'));
-mountRenewButton($('#renewBtn'));
-chrome.storage.onChanged.addListener((c) => { if (c.licenseKey?.newValue && c.licenseKey.oldValue) toast('Licence renewed. Thank you!', 'ok'); });
+chrome.storage.onChanged.addListener((c) => { if (c.supporterToken?.newValue) toast('Thank you for supporting Offline PDF Editor!', 'ok', 6000); });
 
 // ---------- viewer setup ----------
 const container = $('#viewerContainer');
@@ -39,7 +37,7 @@ window.PDFViewerApplication = { pdfViewer, eventBus }; // handy for debugging an
 const state = window.PDFViewerApplication.state = { pdf: null, bytes: null, name: 'document.pdf', draftId: null, dirty: false, redactions: new Map(), mode: ET.NONE, history: [], custom: null, textCache: new Map() };
 
 // ---------- open ----------
-async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist = true, keepView = null, dirty = false } = {}) {
+async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist = true, keepView = null, dirty = false, protection } = {}) {
   try {
     exitCustom();
     if (!keepView) state.history = [];
@@ -47,16 +45,22 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     if (state.pdf) { const old = state.pdf; state.pdf = null; pdfViewer.setDocument(null); linkService.setDocument(null); await old.loadingTask.destroy().catch(() => {}); }
     // pdf.js transfers the buffer to its worker, so keep our own copy for drafts
     const copy = bytes.slice();
-    let pdf;
-    try {
-      pdf = await loadPdf(bytes).promise;
-    } catch (e) {
-      if (e?.name === 'PasswordException') {
-        const pw = prompt('This PDF is password protected. Enter the password to open it on this device:');
-        if (pw == null) return;
-        pdf = await loadPdf(copy.slice(), { password: pw }).promise;
-      } else throw e;
+    if (!keepView) state.protection = protection || null;
+    if (hasEncryptMarker(copy)) {
+      // Decrypt into a working copy so every tool can edit it; the password is put back on save.
+      const info = await runOp('isEncrypted', { bytes: copy.slice() });
+      if (info.encrypted) {
+        let pw = '', bad = false;
+        for (;;) {
+          if (info.needsPassword) { pw = await askPassword(name, bad); if (pw == null) return; }
+          try { bytes = await runOp('unlock', { bytes: copy.slice(), password: pw }); break; }
+          catch (e) { if (e.code !== 'PASSWORD' || !info.needsPassword) throw e; bad = true; }
+        }
+        state.protection = { userPassword: pw || null, rawPermissions: info.P, inherited: true };
+        return openBytes(bytes, name, { draftId, persist, keepView, dirty, protection: state.protection });
+      }
     }
+    const pdf = await loadPdf(bytes).promise;
     state.pdf = pdf; state.name = name; state.redactions.clear(); state.dirty = dirty; state.bytes = copy;
     state.textCache = new Map();
     pdfViewer.setDocument(pdf);
@@ -73,12 +77,35 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     if (!keepView && fieldObjects && Object.keys(fieldObjects).length) toast('This PDF has form fields. Click a field to fill it in.');
     state.draftId = draftId || newId();
     updateUndo();
+    updateProtection();
     if (state.openToolsAfterLoad) { state.openToolsAfterLoad = false; $('#toolsPanel').hidden = false; }
-    if (persist) saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {});
+    if (persist) { saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {}); noteDocumentOpened().catch(() => {}); }
   } catch (e) {
     console.error(e);
     toast('Could not open this file: ' + (e.message || e), 'error', 6000);
   }
+}
+
+function hasEncryptMarker(bytes) {
+  const needle = [47, 69, 110, 99, 114, 121, 112, 116]; // "/Encrypt"
+  outer: for (let i = 0, n = bytes.length - needle.length; i <= n; i++) {
+    if (bytes[i] !== 47) continue;
+    for (let k = 1; k < needle.length; k++) if (bytes[i + k] !== needle[k]) continue outer;
+    return true;
+  }
+  return false;
+}
+function askPassword(name, wrong) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'pw-dialog';
+    d.innerHTML = `<form method="dialog"><h3>${icon('lock')} Password required</h3><p class="muted"></p><input type="password" name="pw" autocomplete="current-password" required autofocus><p class="err" ${wrong ? '' : 'hidden'}>That password is not correct.</p><div class="row"><button type="button" data-cancel>Cancel</button><button value="ok" class="primary">Open</button></div></form>`;
+    d.querySelector('.muted').textContent = `“${name}” is password protected. The password is checked on this device only.`;
+    d.querySelector('[data-cancel]').onclick = () => d.close('cancel');
+    document.body.append(d);
+    d.addEventListener('close', () => { const v = d.returnValue === 'ok' ? d.querySelector('input').value : null; d.remove(); resolve(v); });
+    d.showModal();
+  });
 }
 
 async function openFile(file) {
@@ -321,7 +348,6 @@ async function insertImage(dataUrl, name) {
 
 // ---------- redaction ----------
 $('#btnRedact').onclick = async () => {
-  if (!(await isPro())) return proDialog('True redaction');
   if (state.redacting) return exitRedact();
   exitCustom();
   await setMode(ET.NONE);
@@ -338,6 +364,14 @@ function exitRedact() {
   $('#redactBar').hidden = true;
 }
 $('#redactDone').onclick = exitRedact;
+const hasMarks = () => [...state.redactions.values()].some((r) => r.length);
+const redactionMarks = () => [...state.redactions.entries()].filter(([, r]) => r.length).map(([pageIndex, rects]) => ({ pageIndex, rects }));
+$('#redactApply').onclick = async () => {
+  if (!hasMarks()) return toast('Drag a box over something first.');
+  const marks = redactionMarks();
+  const out = await applyChange('Redact', (b) => runOp('redact', { bytes: b, marks }), { keepMode: false });
+  if (out) { exitRedact(); toast('Redacted. The marked content is gone from the file; Undo is available until you close it.', 'ok', 6000); }
+};
 $('#redactClear').onclick = () => { state.redactions.clear(); $$('.redact-layer').forEach((l) => (l.innerHTML = '')); };
 eventBus.on('pagerendered', ({ pageNumber, source }) => { if (state.redactions.get(pageNumber - 1)?.length || state.redacting) attachRedactLayer(source.div, pageNumber - 1); });
 function attachRedactLayer(pageDiv, index) {
@@ -383,13 +417,6 @@ function drawRedactions(layer, index) {
   });
 }
 
-function proDialog(feature) {
-  const d = document.createElement('dialog');
-  d.innerHTML = `<h3>${feature} is a Pro feature</h3><p>Your licence key is checked on this device; nothing is sent anywhere.</p><form method="dialog" style="display:flex;gap:8px;justify-content:flex-end"><button>Not now</button><a href="options.html#licence" target="_blank"><button type="button">Enter key</button></a><button type="button" class="primary" data-renew>Get Pro</button></form>`;
-  d.querySelector('[data-renew]').onclick = () => { openRenewPage('upgrade'); d.close(); };
-  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
-}
-
 // ---------- save ----------
 async function save() {
   if (!state.pdf) return;
@@ -399,21 +426,23 @@ async function save() {
     if (state.mode !== ET.NONE) await setMode(ET.NONE); // commit any editor that is still open
     let bytes = await state.pdf.saveDocument();
     let suffix = '';
-    const redacted = [...state.redactions.values()].some((r) => r.length);
+    const redacted = hasMarks();
     if (redacted) {
       toast('Applying redactions…');
-      bytes = await applyRedactions(bytes, state.redactions);
+      bytes = await runOp('redact', { bytes, marks: redactionMarks() });
       suffix = '-redacted';
     }
+    const working = bytes;
+    if (state.protection) bytes = await runOp('protect', { bytes: bytes.slice(), ...state.protection });
     const name = baseName(state.name) + suffix + '.pdf';
     downloadBlob(bytes, name);
     state.dirty = false;
-    await saveDraft(state.draftId, bytes, { name: state.name, edited: true }).catch(() => {});
+    await saveDraft(state.draftId, working, { name: state.name, edited: true }).catch(() => {});
     if (redacted) {
       exitRedact();
-      await openBytes(bytes, name);
+      await openBytes(working, name, { protection: state.protection });
       toast('Redacted copy saved. You are now viewing it; the marked content is gone from the file.', 'ok', 6000);
-    } else toast('Saved ' + name, 'ok');
+    } else toast('Saved ' + name + (state.protection?.userPassword ? ' (password protected)' : ''), 'ok');
   } catch (e) {
     console.error(e);
     toast('Save failed: ' + e.message, 'error', 6000);
@@ -431,6 +460,8 @@ addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault();
 
 // ---------- entry points ----------
 const params0 = new URLSearchParams(location.search);
+/* global __SOURCE_URL__ */
+if (__SOURCE_URL__) $('#srcLink').href = __SOURCE_URL__; else $('#srcLink').href = 'LICENSE.txt';
 if (params0.get('draft')) {
   loadDraft(params0.get('draft')).then(({ bytes, meta }) => openBytes(bytes, meta.name, { draftId: meta.id, persist: false })).catch(() => { toast('That draft is no longer on this device.', 'error'); showRecent(); });
 } else if (window.parent !== window) {
@@ -441,7 +472,7 @@ if (params0.get('draft')) {
     openBytes(new Uint8Array(e.data.buffer), e.data.name || 'document.pdf');
   });
   window.parent.postMessage({ type: 'offlinepdf:ready' }, '*');
-} else showRecent();
+} else { showRecent(); mountSupportCard($('#supportCard'), { force: params0.has('supportPreview') }); }
 
 // ---------- landing ----------
 $('#ctaOpen').onclick = () => fileInput.click();
@@ -494,6 +525,11 @@ async function applyChange(label, fn, { keepMode = true } = {}) {
     toast(e.message || String(e), 'error', 6000);
   } finally { busy(false); }
 }
+function updateProtection() {
+  const p = state.protection, box = $('#tpPwState');
+  box.hidden = !p;
+  if (p) box.querySelector('span').textContent = p.userPassword ? (p.inherited ? 'Opened with a password. It is kept when you save.' : 'Saved with a password.') : 'This file has usage restrictions. They are kept when you save.';
+}
 function updateUndo() {
   const last = state.history[state.history.length - 1];
   $('#tpUndo').disabled = !last;
@@ -514,7 +550,6 @@ $('#btnTools').onclick = () => { $('#toolsPanel').hidden = !$('#toolsPanel').hid
 $('#tpClose').onclick = () => { $('#toolsPanel').hidden = true; $('#btnTools').classList.remove('on'); };
 $$('.feature[data-act=open-tools]').forEach((f) => f.addEventListener('click', () => { state.openToolsAfterLoad = true; fileInput.click(); }));
 
-async function needPro(feature) { if (await isPro()) return true; proDialog(feature); return false; }
 const cur = () => pdfViewer.currentPageNumber - 1;
 const allPages = () => [...Array(state.pdf.numPages).keys()].map((index) => ({ index }));
 const zipFiles = (files) => zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: /\.(png|jpe?g)$/i.test(f.name) ? 0 : 6 }]])));
@@ -562,21 +597,34 @@ const TOOLS = {
   edittext: () => toggleCustom('edittext'),
   images: () => toggleCustom('images'),
   redact: () => $('#btnRedact').click(),
+  protect: () => {
+    const pw = $('#tpPw').value;
+    if (!pw) return toast('Type a password first.', 'error');
+    if (/[,=]/.test(pw)) return toast('Passwords cannot contain commas or equals signs.', 'error');
+    state.protection = { userPassword: pw, permissions: { copy: !$('#tpNoCopy').checked, print: !$('#tpNoPrint').checked } };
+    $('#tpPw').value = '';
+    state.dirty = true;
+    updateProtection();
+    toast('Password set. It is applied (AES-256) when you save or download.', 'ok', 5000);
+  },
+  unprotect: () => { state.protection = null; state.dirty = true; updateProtection(); toast('The password will be removed when you save.'); },
+  clean: async () => {
+    const before = (await currentBytes()).byteLength;
+    const out = await applyChange('Clean up', (b) => runOp('clean', { bytes: b }));
+    if (out) toast(`Cleaned up: unused objects, duplicate resources and unused font glyphs removed (${fmtBytes(before)} → ${fmtBytes(out.byteLength)}).`, 'ok', 6000);
+  },
   metadata: () => applyChange('Remove metadata', async (b) => (await runOp('compress', { bytes: b, level: 'none', stripMetadata: true })).bytes),
   compress: async () => {
-    if (!(await needPro('Compression'))) return;
     const before = (await currentBytes()).byteLength;
     const out = await applyChange('Compress', async (b) => { const r = await runOp('compress', { bytes: b, level: $('#tpLevel').value }); if (!r.improved) { toast('This file is already well optimised.'); return null; } return r.bytes; });
     if (out) toast(`Compressed: ${fmtBytes(before)} → ${fmtBytes(out.byteLength)}`, 'ok', 5000);
   },
   ocr: async () => {
-    if (!(await needPro('OCR'))) return;
     let words = 0;
     await applyChange('OCR', async (b) => { const r = await ocrPdf(b, { skipPagesWithText: true }, (f, l) => busy(true, 'OCR: ' + l)); words = r.words; if (!r.pagesProcessed) { toast('Every page already has text.'); return null; } return r.bytes; });
     if (words) toast(`Recognised ${words} words. The text is now searchable.`, 'ok');
   },
   extractImages: async () => {
-    if (!(await needPro('Image extraction'))) return;
     busy(true, 'Extracting images…');
     try {
       const imgs = await extractImages(await currentBytes(), {}, (f, l) => busy(true, 'Extracting images: ' + l));
@@ -588,7 +636,6 @@ const TOOLS = {
     } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
   },
   toImages: async () => {
-    if (!(await needPro('PDF to images'))) return;
     busy(true, 'Rendering pages…');
     try {
       const files = await pdfToImages(await currentBytes(), { dpi: 150, baseName: baseName(state.name) }, (f, l) => busy(true, 'Rendering: ' + l));

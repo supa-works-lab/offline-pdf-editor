@@ -1,5 +1,0 @@
-{
-  "//": "Where users renew. Change these two values (or set LICENCE_ORIGIN / LICENCE_RENEW_URL at build time). Only pages on this origin can hand a licence key to the extension.",
-  "origin": "https://licence.example.com",
-  "renewUrl": "https://licence.example.com/renew"
-}

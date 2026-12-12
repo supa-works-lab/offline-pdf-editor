@@ -159,3 +159,26 @@ body.mode-edittext .textLayer, body.mode-edittext .annotationEditorLayer, body.m
 .org-card .acts button { padding:3px; }
 .tp-head .muted { white-space:nowrap; }
 .tp-grid button:only-child { grid-column:1 / -1; }
+
+/* security tools */
+.tp-row.small { font-size:12px; gap:14px; color:var(--muted); }
+.tp-row.small label { display:flex; align-items:center; gap:5px; }
+.tp-note { display:flex; flex-direction:column; gap:6px; align-items:flex-start; font-size:12px; padding:8px 10px; border-radius:10px; background:color-mix(in srgb, var(--ok) 10%, var(--panel)); color:color-mix(in srgb, var(--ok) 70%, var(--ink)); margin:4px 0 8px; }
+.pw-dialog form { display:flex; flex-direction:column; gap:10px; min-width:340px; }
+.pw-dialog h3 { display:flex; align-items:center; gap:8px; margin:0; }
+.pw-dialog .row { display:flex; gap:8px; justify-content:flex-end; }
+.pw-dialog .err { color:var(--danger); margin:0; font-size:13px; }
+
+/* yearly pay-what-you-want card (start screen only) */
+#supportCard { margin:18px 0 6px; }
+.support-card { position:relative; display:flex; gap:16px; align-items:flex-start; padding:18px 20px; border-radius:18px; border:1px solid color-mix(in srgb, var(--violet) 25%, var(--line)); background:linear-gradient(135deg, color-mix(in srgb, var(--violet) 9%, var(--panel)), color-mix(in srgb, var(--accent-2) 8%, var(--panel))); box-shadow:0 10px 30px -18px color-mix(in srgb, var(--violet) 60%, transparent); animation:sc-in .4s ease-out; }
+@keyframes sc-in { from { opacity:0; transform:translateY(6px); } }
+.support-card .sc-icon { flex:none; width:44px; height:44px; border-radius:14px; display:grid; place-items:center; background:var(--grad); color:#fff; }
+.support-card .sc-icon .ic { width:24px; height:24px; }
+.support-card .sc-text { flex:1; }
+.support-card .sc-text b { font-size:15px; }
+.support-card .sc-text p { margin:4px 0 12px; color:var(--muted); max-width:62ch; }
+.sc-amounts { display:flex; gap:8px; flex-wrap:wrap; }
+.sc-amt { min-width:62px; font-weight:600; border-radius:999px; }
+.sc-amt.suggested { border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.support-card .sc-close { flex:none; }

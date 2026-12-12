@@ -7,10 +7,13 @@ import path from 'node:path';
 const root = path.dirname(new URL(import.meta.url).pathname);
 const out = process.env.OUTDIR ? path.resolve(process.env.OUTDIR) : path.join(root, 'dist');
 
-// Licence website (the only party that can hand a key to the extension)
-const licCfg = JSON.parse(fs.readFileSync(path.join(root, 'licence.config.json'), 'utf8'));
-const LICENCE_ORIGIN = new URL(process.env.LICENCE_ORIGIN || licCfg.origin).origin;
-const LICENCE_RENEW_URL = process.env.LICENCE_RENEW_URL || licCfg.renewUrl;
+// Donation website (the only party that can hand a supporter token to the extension)
+const donCfg = JSON.parse(fs.readFileSync(path.join(root, 'donation.config.json'), 'utf8'));
+const DONATE_ORIGIN = new URL(process.env.DONATE_ORIGIN || donCfg.origin).origin;
+const DONATE = { origin: DONATE_ORIGIN, url: process.env.DONATE_URL || donCfg.donateUrl, currency: donCfg.currency || 'EUR', amounts: donCfg.amounts || [3, 5, 10, 25], suggested: donCfg.suggested ?? null };
+// Public source repository (AGPL: users must be able to get the source). From package.json "repository".
+const pkgJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const SOURCE_URL = (process.env.SOURCE_URL || pkgJson.repository?.url || pkgJson.repository || '').toString().replace(/^git\+/, '').replace(/\.git$/, '');
 const nm = (p) => path.join(root, 'node_modules', p);
 const watch = process.argv.includes('--watch');
 
@@ -26,7 +29,7 @@ function copy(src, dest) {
 // Static files
 {
   const man = JSON.parse(fs.readFileSync(path.join(root, 'src/manifest.json'), 'utf8'));
-  man.externally_connectable = { matches: [LICENCE_ORIGIN + '/*'] };
+  man.externally_connectable = { matches: [DONATE_ORIGIN + '/*'] };
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(man, null, 2));
 }
 copy(path.join(root, 'src/icons'), 'icons');
@@ -49,9 +52,11 @@ for (const f of ['tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.j
   copy(nm('tesseract.js-core/' + f), 'vendor/tesseract/core/' + f);
 }
 copy(nm('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'), 'vendor/tesseract/lang/eng.traineddata.gz');
+// MuPDF (AGPL-3.0): loaded at runtime by the PDF worker from the extension's own files
+for (const f of ['mupdf.js', 'mupdf-wasm.js', 'mupdf-wasm.wasm']) copy(nm('mupdf/dist/' + f), 'vendor/mupdf/' + f);
 
 // Licences of bundled third-party code
-const lic = ['pdfjs-dist', 'pdf-lib', 'tesseract.js', 'tesseract.js-core', 'fflate', '@pdf-lib/fontkit', 'lucide-static'];
+const lic = ['pdfjs-dist', 'pdf-lib', 'tesseract.js', 'tesseract.js-core', 'fflate', '@pdf-lib/fontkit', 'lucide-static', 'mupdf'];
 let txt = 'Third-party software bundled in this extension\n\n';
 for (const p of lic) {
   const dir = nm(p);
@@ -60,6 +65,7 @@ for (const p of lic) {
   txt += `==== ${p} ${pkg.version} (${pkg.license}) ====\n` + (f ? fs.readFileSync(path.join(dir, f), 'utf8') : '') + '\n\n';
 }
 fs.writeFileSync(path.join(out, 'THIRD_PARTY_LICENSES.txt'), txt);
+copy(path.join(root, 'LICENSE'), 'LICENSE.txt');
 
 const opts = {
   bundle: true,
@@ -78,7 +84,7 @@ const opts = {
   },
   logLevel: 'info',
   loader: { '.svg': 'text' },
-  define: { __LICENCE_ORIGIN__: JSON.stringify(LICENCE_ORIGIN), __LICENCE_RENEW_URL__: JSON.stringify(LICENCE_RENEW_URL) },
+  define: { __DONATE__: JSON.stringify(DONATE), __SOURCE_URL__: JSON.stringify(SOURCE_URL) },
 };
 // Content script must be a classic script (no ESM)
 const csOpts = { bundle: true, format: 'iife', target: 'chrome120', minify: !watch, outdir: path.join(out, 'content'), entryPoints: ['src/content/takeover.js'], logLevel: 'info' };

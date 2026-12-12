@@ -1,8 +1,16 @@
-// All page-level PDF work runs here, off the main thread, with pdf-lib (MIT).
+// All page-level PDF work runs here, off the main thread: pdf-lib for structure edits, and
+// MuPDF (WASM, loaded on first use from the extension's own files) for redaction, passwords,
+// clean-up and Unicode text.
 import { PDFDocument, PDFName, PDFRawStream, PDFNumber, PDFDict, PDFArray, degrees } from 'pdf-lib';
 import { unzlibSync } from 'fflate';
 import { PDFRef, PDFStream } from 'pdf-lib';
 import { editText, listImages, editImage } from './contentedit.js';
+import * as mupdfOps from './muops.js';
+
+let muP;
+// a runtime URL, not a bundled import: the 10 MB WASM loads only when a MuPDF tool is used
+const mupdf = () => (muP ??= import(/* @vite-ignore */ new URL('vendor/mupdf/mupdf.js', self.location.href).href));
+const viaMu = (name) => async (args) => mupdfOps[name](await mupdf(), args);
 
 const load = (bytes) => PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
 
@@ -25,9 +33,16 @@ const saveClean = (doc) => { gc(doc); return doc.save({ useObjectStreams: true }
 const ops = {
   async editText({ bytes, pageIndex, target, text }) {
     const doc = await load(bytes);
-    await editText(doc, pageIndex, target, text);
-    return saveClean(doc);
+    const res = await editText(doc, pageIndex, target, text);
+    const out = await saveClean(doc);
+    if (res.method !== 'unicode') return out;
+    return mupdfOps.drawText(await mupdf(), { bytes: out, ...res.draw });
   },
+  redact: viaMu('redact'),
+  protect: viaMu('protect'),
+  unlock: viaMu('unlock'),
+  clean: viaMu('clean'),
+  isEncrypted: async ({ bytes }) => mupdfOps.isEncrypted(await mupdf(), bytes),
   async listImages({ bytes, pageIndex }) {
     return listImages(await load(bytes), pageIndex);
   },
@@ -247,6 +262,6 @@ self.onmessage = async (e) => {
     collect(result);
     self.postMessage({ id, result }, transfer);
   } catch (err) {
-    self.postMessage({ id, error: err?.message || String(err) });
+    self.postMessage({ id, error: err?.message || String(err), code: err?.code });
   }
 };

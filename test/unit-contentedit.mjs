@@ -18,7 +18,8 @@ pg.pushOperators(PDFOperator.of('BT'), PDFOperator.of('Tf', [PDFName.of(fk.asStr
 const bytes = await d.save();
 const before = await items(bytes);
 const doc = await PDFDocument.load(bytes);
-await editText(doc, 0, target(before.find((i) => i.str.startsWith('Nothing'))), 'Edited in place');
+const res1 = await editText(doc, 0, target(before.find((i) => i.str.startsWith('Nothing'))), 'Edited in place');
+check('standard font text is rewritten in the original font', res1.method === 'original', res1.method);
 let after = await items(await doc.save());
 check('replace a line of text', after.some((i) => i.str === 'Edited in place' && i.transform[5] === 600) && !after.some((i) => /Nothing/.test(i.str)) && after.some((i) => i.str === 'Keep me'));
 const doc2 = await PDFDocument.load(bytes);
@@ -30,9 +31,8 @@ const beta2 = after.find((i) => i.str === 'Beta');
 check('edit one word inside a TJ keeps the rest in place', !!beta2 && Math.abs(beta2.transform[4] - beta.transform[4]) < 0.01 && after.some((i) => i.str === 'Gamma Delta') && !after.some((i) => i.str === 'Alpha'), JSON.stringify(after.map((i) => [i.str, +i.transform[4].toFixed(2)])));
 check('removed text is gone from the file bytes', !Buffer.from(out2).toString('latin1').includes('Alpha'));
 const doc3 = await PDFDocument.load(bytes);
-let err = null;
-try { await editText(doc3, 0, target(alpha), 'Ünïcødé ✓'); } catch (e) { err = e.message; }
-check('unsupported character gives a clear error', /not available/.test(err || ''), err);
+const res3 = await editText(doc3, 0, target(alpha), 'Привет');
+check('non-WinAnsi text is handed to the Unicode font path', res3.method === 'unicode' && res3.draw.text === 'Привет' && res3.draw.fs === 14);
 
 // images
 const di = await PDFDocument.create();

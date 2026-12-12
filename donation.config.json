@@ -1,0 +1,8 @@
+{
+  "//": "Pay-what-you-want donations. 'origin' is the only website allowed to hand a supporter token to the extension; 'donateUrl' is opened (with ?amount=&currency=&ext=) when someone picks an amount. Point them at any provider (Stripe Payment Links, Paddle, Ko-fi, GitHub Sponsors, Open Collective...) through a small page you host on that origin; see examples/donation-site. Override at build time with DONATE_ORIGIN / DONATE_URL.",
+  "origin": "https://donate.example.com",
+  "donateUrl": "https://donate.example.com/donate",
+  "currency": "EUR",
+  "amounts": [3, 5, 10, 25],
+  "suggested": 5
+}

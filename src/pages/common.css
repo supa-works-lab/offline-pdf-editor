@@ -53,11 +53,6 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
 .netbtn { border-color:transparent; box-shadow:none; background:color-mix(in srgb, var(--ok) 10%, transparent); color:var(--ok); font-size:12px; font-weight:600; border-radius:999px; padding:4px 10px; }
 .netbtn:hover:not(:disabled) { background:color-mix(in srgb, var(--ok) 18%, transparent); }
 .netbtn.bad { color:var(--danger); background:color-mix(in srgb, var(--danger) 12%, transparent); }
-.pro-badge { display:none; font-size:9.5px; font-weight:800; letter-spacing:.04em; background:linear-gradient(135deg,#ffd76a,#f5a524); color:#3a2600; border-radius:4px; padding:1px 5px; margin-left:4px; vertical-align:middle; }
-html[data-plan=free] .pro-badge { display:inline-block; }
-.renew { border-color:#e5b100; background:#fff6d6; color:#5a4500; }
-.renew:hover:not(:disabled) { background:#ffefb0; }
-.renew.warn { border-color:var(--danger); background:var(--danger); color:#fff; }
 
 /* feedback */
 #toasts { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; z-index:1000; align-items:center; }
@@ -81,3 +76,4 @@ dialog.netlog li.bad { color:var(--danger); }
 kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:12px; }
 ::-webkit-scrollbar { width:10px; height:10px; }
 ::-webkit-scrollbar-thumb { background:color-mix(in srgb, var(--muted) 35%, transparent); border-radius:10px; border:2px solid transparent; background-clip:padding-box; }
+.row-gap { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }

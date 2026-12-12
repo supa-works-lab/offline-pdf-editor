@@ -19,4 +19,12 @@ const after = await items(await doc.save());
 console.log(after.map((i) => [i.str, +i.transform[4].toFixed(1), +i.transform[5].toFixed(1)]));
 const ok = after.some((i) => i.str.includes('990.00')) && !after.some((i) => i.str.includes('1,250')) && after.some((i) => i.str.includes('Second paragraph'));
 console.log(ok ? 'PASS  edit text in a Chrome-generated PDF' : 'FAIL  edit text in a Chrome-generated PDF');
-process.exit(ok ? 0 : 1);
+// reuse the embedded subset font when it already has the glyphs
+const it2 = after.find((i) => i.str.includes('Second'));
+const t2 = it2.transform, l2 = Math.hypot(t2[0], t2[1]);
+const doc2 = await PDFDocument.load(bytes);
+const r2 = await editText(doc2, 0, { x: t2[4], y: t2[5], ux: t2[0] / l2, uy: t2[1] / l2, width: it2.width, height: it2.height }, 'Second paragraph stays where it is.');
+const after2 = await items(await doc2.save());
+const ok2 = r2.method === 'original' && after2.some((i) => i.str.replace(/\s+/g, ' ').includes('Second paragraph stays where it is.'));
+console.log(ok2 ? 'PASS  reuse the original embedded font' : 'FAIL  reuse the original embedded font', r2.method, after2.map((i) => i.str));
+process.exit(ok && ok2 ? 0 : 1);

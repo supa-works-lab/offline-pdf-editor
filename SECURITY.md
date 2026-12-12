@@ -13,15 +13,15 @@
   ```
   `connect-src` permits only the extension's own files, `blob:` and `data:`, so `fetch`, XHR, WebSocket and beacons to any other host are blocked by Chrome itself, even if code tried. `script-src 'self'` means no remote or inline code; WebAssembly is allowed only from bundled files.
 
-## Check 2: `externally_connectable` (licence renewal)
+## Check 2: `externally_connectable` (supporter token)
 
-The manifest lists exactly one origin under `externally_connectable` (the licence website, set in `licence.config.json`). Only pages on that origin can send a message to the extension, and the only message that changes anything is "here is a licence key". The handler in `src/background.js`:
+The manifest lists exactly one origin under `externally_connectable` (the donation website, set in `donation.config.json`). Only pages on that origin can send a message to the extension, and the only message that changes anything is "here is a supporter token". The handler in `src/background.js`:
 
-- rejects any sender whose origin is not the licence origin;
-- verifies the key's Ed25519 signature offline with the embedded public key, rejects expired keys, and rejects a key that would shorten the current licence;
-- returns only `{ ok, plan, exp }`. It exposes no documents, files, settings or usage.
+- rejects any sender whose origin is not the donation origin;
+- verifies the token's Ed25519 signature offline with the embedded public key, and rejects expired or wrongly typed tokens;
+- returns only `{ ok, exp }`. It exposes no documents, files, settings or usage.
 
-The direction is one way: the website pushes a key in; the extension never calls the website. The CSP and the absence of host permissions are unchanged, so the extension still cannot make the request even if it tried. Renewal happens in an ordinary tab that the user opens with the Renew button.
+A token unlocks nothing (every feature is free); it only hides the yearly donation card. The direction is one way: the website pushes a token in; the extension never calls the website. The CSP and the absence of host permissions are unchanged, so the extension still cannot make the request even if it tried. The donation page opens in an ordinary tab, only when the user picks an amount.
 
 ## Check 3: `src/content/takeover.js`
 
@@ -29,7 +29,13 @@ The only code that runs outside the extension's own pages. It runs only in tabs 
 
 ## Other evidence
 
-- All engines (pdf.js, pdf-lib, Tesseract.js with its English model, fflate) are bundled in the package; `THIRD_PARTY_LICENSES.txt` lists them. Nothing is downloaded at runtime.
-- Licence keys are verified offline with an embedded Ed25519 public key. There is no activation server, no phone-home and no telemetry. Subscription keys simply carry an end date.
+- All engines (MuPDF's WebAssembly build, pdf.js, pdf-lib, Tesseract.js with its English model, fflate) are bundled in the package; `THIRD_PARTY_LICENSES.txt` lists them. Nothing is downloaded at runtime. MuPDF is loaded from the extension's own files by the PDF worker, which is covered by the same CSP.
+- There are no licence keys, accounts or activation. The yearly donation reminder is timed from `chrome.storage.local` on the device. No phone-home, no telemetry.
+- The full source code is public under the AGPL-3.0, so all of the above can be checked line by line.
 - Every page shows a live network indicator ("Network: 0 external") with a log of any request that left the device or was blocked.
-- The end-to-end suite (`npm test`) records every request made by every page during a full run of all features and fails if any goes to an outside host.
+- The end-to-end suite (`npm test`) records every request made by every page during a full run of all features (including MuPDF redaction, passwords and clean-up) and fails if any goes to an outside host.
+
+## Redaction and passwords
+
+- Redaction uses MuPDF's redaction engine: glyphs, image pixels and vector paths under the marked areas are removed from the content streams, unreachable objects are garbage-collected, and document metadata is dropped. Tests check that the redacted strings are absent from the decompressed file bytes.
+- Passwords never leave the page. Protected files are decrypted in memory to edit them and re-encrypted with AES-256 when saved.

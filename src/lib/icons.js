@@ -46,6 +46,11 @@ import i43 from 'lucide-static/icons/badge-check.svg';
 import i44 from 'lucide-static/icons/pen-tool.svg';
 import i45 from 'lucide-static/icons/square-check-big.svg';
 import i46 from 'lucide-static/icons/monitor-check.svg';
+import i47 from 'lucide-static/icons/lock-open.svg';
+import i48 from 'lucide-static/icons/heart.svg';
+import i49 from 'lucide-static/icons/hand-heart.svg';
+import i50 from 'lucide-static/icons/scale.svg';
+import i51 from 'lucide-static/icons/code.svg';
 import x0 from 'lucide-static/icons/move.svg';
 import x1 from 'lucide-static/icons/panel-right.svg';
 import x2 from 'lucide-static/icons/undo-2.svg';
@@ -110,6 +115,11 @@ const ICONS = {
   'pen-tool': i44,
   'square-check-big': i45,
   'monitor-check': i46,
+  'lock-open': i47,
+  'heart': i48,
+  'hand-heart': i49,
+  'scale': i50,
+  'code': i51,
 };
 const clean = (svg) => svg.replace(/<!--[\s\S]*?-->/, '').trim();
 export function icon(name, cls = '') {

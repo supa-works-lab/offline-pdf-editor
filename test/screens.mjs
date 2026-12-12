@@ -7,6 +7,14 @@ await new Promise(r => setTimeout(r, 1000)); await p.goto(`chrome-extension://${
 await new Promise(r => setTimeout(r, 1200));
 await p.screenshot({ path: out + '/landing.png' });
 await p.screenshot({ path: out + '/landing-full.png', fullPage: false, clip: undefined });
+// the yearly donation card, as it looks when due (forced preview)
+await p.goto(`chrome-extension://${id}/viewer.html?supportPreview=1`); await p.bringToFront();
+await new Promise(r => setTimeout(r, 1000));
+await p.evaluate(() => document.querySelector('#empty').scrollTo(0, 470));
+await new Promise(r => setTimeout(r, 300));
+await p.screenshot({ path: out + '/landing-support.png' });
+await p.goto(`chrome-extension://${id}/viewer.html`); await p.bringToFront();
+await new Promise(r => setTimeout(r, 1000));
 await p.evaluate(() => document.querySelector('#empty').scrollTo(0, 560));
 await new Promise(r => setTimeout(r, 300));
 await p.screenshot({ path: out + '/landing-features.png' });
@@ -19,6 +27,12 @@ await p.click('.ce-text[data-text="Nothing to hide here"]');
 await p.keyboard.type('This line is being edited');
 await new Promise(r => setTimeout(r, 500));
 await p.screenshot({ path: out + '/viewer.png' });
+await p.keyboard.press('Escape');
+await p.click('#modeDone').catch(() => {});
+await p.evaluate(() => document.querySelector('.tp-body h4:nth-of-type(3)')?.scrollIntoView());
+await p.type('#tpPw', 'secret');
+await new Promise(r => setTimeout(r, 300));
+await p.screenshot({ path: out + '/viewer-security.png' });
 await p.goto(`chrome-extension://${id}/tools.html#organize`); await p.bringToFront();
 await (await p.$('#orgDrop input[type=file]')).uploadFile(pdf, pdf);
 await new Promise(r => setTimeout(r, 2000));

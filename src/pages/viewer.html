@@ -38,7 +38,7 @@
     <button data-mode="15" data-icon="pen-line" disabled title="Draw"><span class="lbl">Draw</span></button>
     <button data-mode="13" data-icon="image" disabled title="Insert an image"><span class="lbl">Add image</span></button>
     <button id="btnSign" data-icon="signature" disabled title="Add a signature"><span class="lbl">Sign</span></button>
-    <button id="btnRedact" data-icon="square-dashed" disabled title="Mark areas to remove permanently"><span class="lbl">Redact</span><span class="pro-badge">PRO</span></button>
+    <button id="btnRedact" data-icon="square-dashed" disabled title="Mark areas to remove permanently"><span class="lbl">Redact</span></button>
   </div>
   <span id="editParams" class="edit-params doc-only"></span>
   <span class="spacer"></span>
@@ -49,7 +49,6 @@
     <button id="findNext" class="icon-only ghost" data-icon="chevron-down" disabled title="Next match"></button>
     <span id="findStatus" class="muted small"></span>
   </div>
-  <button id="renewBtn" class="renew" hidden></button>
   <button id="btnTools" class="doc-only" data-icon="panel-right" disabled title="Page tools, compress, OCR, export (applied to this PDF)"><span class="lbl">Tools</span></button>
   <a href="tools.html" target="_blank" class="no-doc-only"><button class="ghost" data-icon="wrench" title="Merge, split, compress, OCR and more"><span class="lbl">Tools</span></button></a>
   <a href="options.html" target="_blank"><button class="ghost icon-only" data-icon="settings" title="Settings"></button></a>
@@ -58,9 +57,10 @@
 <div id="modeBar" class="redact-bar" hidden><span id="modeText"></span><span class="spacer"></span><button id="modeDone" class="primary">Done</button></div>
 <div id="busy" class="busy" hidden><div class="spinner"></div><span id="busyText">Working…</span></div>
 <div id="redactBar" class="redact-bar" hidden>
-  <b>Redaction mode.</b> Drag boxes over anything you want removed. Saving turns the marked pages into images with the boxes burned in, so the text underneath is gone, not hidden.
+  <b>Redaction mode.</b> Drag boxes over anything you want removed. Text, images and drawings under the boxes are deleted from the file itself; everything else on the page stays real, selectable text.
   <button id="redactClear">Clear boxes</button>
-  <button id="redactDone" class="primary">Done</button>
+  <button id="redactApply" class="primary" data-icon="square-dashed">Apply redactions</button>
+  <button id="redactDone">Done</button>
 </div>
 <main id="main">
   <aside id="sidebar" hidden><div id="thumbs"></div></aside>
@@ -86,16 +86,20 @@
       <div class="tp-grid">
         <button data-tool="edittext" data-icon="text-cursor-input">Edit text</button>
         <button data-tool="images" data-icon="move">Move / delete images</button>
-        <button data-tool="redact" data-icon="square-dashed">Redact<span class="pro-badge">PRO</span></button>
+        <button data-tool="redact" data-icon="square-dashed">Redact</button>
         <button data-tool="metadata" data-icon="eraser">Remove metadata</button>
       </div>
+      <h4>Security</h4>
+      <div class="tp-row"><input id="tpPw" type="password" placeholder="New password" autocomplete="new-password" size="14"><button data-tool="protect" data-icon="lock">Protect</button></div>
+      <div class="tp-row small"><label><input type="checkbox" id="tpNoCopy"> Block copying</label><label><input type="checkbox" id="tpNoPrint"> Block printing</label></div>
+      <div id="tpPwState" class="tp-note" hidden><span></span><button data-tool="unprotect" class="ghost" data-icon="lock-open">Remove password</button></div>
       <h4>Optimise</h4>
-      <div class="tp-row"><select id="tpLevel"><option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="strong">Strong</option></select><button data-tool="compress" data-icon="minimize-2">Compress<span class="pro-badge">PRO</span></button></div>
-      <div class="tp-grid"><button data-tool="ocr" data-icon="scan-text">Make searchable (OCR)<span class="pro-badge">PRO</span></button></div>
+      <div class="tp-row"><select id="tpLevel"><option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="strong">Strong</option></select><button data-tool="compress" data-icon="minimize-2">Compress</button></div>
+      <div class="tp-grid"><button data-tool="clean" data-icon="sparkles">Clean up file</button><button data-tool="ocr" data-icon="scan-text">Make searchable (OCR)</button></div>
       <h4>Export</h4>
       <div class="tp-grid">
-        <button data-tool="extractImages" data-icon="image-down">Extract images<span class="pro-badge">PRO</span></button>
-        <button data-tool="toImages" data-icon="images">Pages as PNG<span class="pro-badge">PRO</span></button>
+        <button data-tool="extractImages" data-icon="image-down">Extract images</button>
+        <button data-tool="toImages" data-icon="images">Pages as PNG</button>
       </div>
       <a class="tp-more" href="tools.html" target="_blank">Batch and multi-file tools →</a>
     </div>
@@ -173,6 +177,8 @@
     <div class="landing-body">
       <div id="dz" class="dropzone drop-strip"><span class="dz-hint" data-icon="upload">Drop a PDF here, or <u>choose a file</u>. It opens instantly, right on this device.</span></div>
 
+      <div id="supportCard" hidden></div>
+
       <div id="recent"></div>
 
       <h2 class="section-title">Everything you need, nothing that leaves your computer</h2>
@@ -184,13 +190,15 @@
         <a class="feature" data-act="open-tools"><span class="fi" data-icon="scissors"></span><b>Split</b><span>Break a PDF into pages or ranges.</span></a>
         <a class="feature" data-act="open-tools"><span class="fi" data-icon="minimize-2"></span><b>Compress</b><span>Shrink big scans and photos, keep text sharp.</span></a>
         <a class="feature" data-act="open-tools"><span class="fi" data-icon="scan-text"></span><b>OCR</b><span>Turn scans into searchable, copyable PDFs.</span></a>
-        <a class="feature" data-act="open"><span class="fi" data-icon="eye-off"></span><b>True redaction</b><span>Remove sensitive text for real, not just cover it.</span></a>
+        <a class="feature" data-act="open"><span class="fi" data-icon="eye-off"></span><b>True redaction</b><span>Delete sensitive text for real; the rest stays selectable.</span></a>
+        <a class="feature" data-act="open-tools"><span class="fi" data-icon="lock"></span><b>Passwords</b><span>Protect PDFs with AES-256, or open protected ones.</span></a>
+        <a class="feature" data-act="open-tools"><span class="fi" data-icon="sparkles"></span><b>Clean up</b><span>Strip unused objects, duplicate fonts and metadata.</span></a>
         <a class="feature" data-act="open-tools"><span class="fi" data-icon="images"></span><b>Images</b><span>Move, delete or extract images, or export pages as pictures.</span></a>
       </div>
 
       <div class="proof">
         <span class="proof-ic" data-icon="badge-check"></span>
-        <div><b>Don't take our word for it.</b> The green indicator at the top counts every request that leaves your device. It stays at zero. The extension has no permission to reach the internet from its editor.</div>
+        <div><b>Don't take our word for it.</b> The green indicator at the top counts every request that leaves your device. It stays at zero. The extension has no permission to reach the internet from its editor, and its <a href="https://github.com/" id="srcLink" target="_blank" rel="noopener">source code is open</a> (AGPL-3.0) for anyone to check.</div>
       </div>
     </div>
   </section>

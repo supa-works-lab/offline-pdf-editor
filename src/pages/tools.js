@@ -2,24 +2,12 @@ import { loadPdf, renderPage } from '../lib/pdfjs.js';
 import { $, $$, toast, downloadBlob, baseName, dropZone, fmtBytes, progress, parseRanges } from '../lib/ui.js';
 import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { runOp } from '../lib/pdfops.js';
-import { isPro, getLicense, mountRenewButton, openRenewPage, markPlan, FREE_CAPS } from '../lib/license.js';
 import { pdfToImages, ocrPdf } from '../lib/raster.js';
 import { zipSync } from 'fflate';
 
 import { applyIcons } from '../lib/icons.js';
 applyIcons();
-markPlan();
 mountNetLog($('#netlog'));
-let PRO = false;
-async function refreshPlan() {
-  const l = await getLicense();
-  PRO = l.pro;
-  $('#plan').textContent = l.state === 'trial' ? '' : l.pro ? `Pro licence active${l.daysLeft != null ? `, renews in ${l.daysLeft} days` : ''}` : l.state === 'expired' ? 'Pro licence expired, free plan limits apply' : `Free plan: up to ${FREE_CAPS.maxFiles} files and ${FREE_CAPS.maxPages} pages per job`;
-}
-refreshPlan();
-mountRenewButton($('#renewBtn'));
-chrome.storage.onChanged.addListener((c) => { if (c.licenseKey) refreshPlan(); });
-
 // ---------- routing ----------
 function route() {
   const t = (location.hash || '#organize').slice(1);
@@ -29,20 +17,6 @@ function route() {
 addEventListener('hashchange', route);
 route();
 
-function proDialog(feature) {
-  const d = document.createElement('dialog');
-  d.innerHTML = `<h3>${feature} is a Pro feature</h3><p>Pro unlocks compression, OCR, PDF to images, batch mode and redaction, and removes the caps. Your key is checked on this device; nothing is sent anywhere.</p><form method="dialog" style="display:flex;gap:8px;justify-content:flex-end"><button>Not now</button><a href="options.html#licence" target="_blank"><button type="button">Enter key</button></a><button type="button" class="primary" data-renew>Get Pro</button></form>`;
-  d.querySelector('[data-renew]').onclick = () => { openRenewPage('upgrade'); d.close(); };
-  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
-}
-async function requirePro(feature) { if (PRO || (PRO = await isPro())) return true; proDialog(feature); return false; }
-function capCheck(kind, n) {
-  if (PRO) return true;
-  const cap = FREE_CAPS[kind];
-  if (n <= cap) return true;
-  proDialog(`More than ${cap} ${kind === 'maxFiles' ? 'files' : kind === 'maxPages' ? 'pages' : 'images'} per job`);
-  return false;
-}
 const readFile = async (f) => new Uint8Array(await f.arrayBuffer());
 const isPdf = (f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
 const zipFiles = (files) => zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: /\.(png|jpe?g|webp)$/i.test(f.name) ? 0 : 6 }]])));
@@ -60,7 +34,6 @@ dropZone($('#orgDrop'), { onFiles: addOrgFiles });
 async function addOrgFiles(files) {
   files = files.filter(isPdf);
   if (!files.length) return toast('Choose PDF files.', 'error');
-  if (!capCheck('maxFiles', org.files.length + files.length)) return;
   for (const f of files) {
     try {
       const bytes = await readFile(f);
@@ -136,7 +109,6 @@ $('#orgRotR').onclick = () => rotSel(90);
 $('#orgClear').onclick = () => { org.files.forEach((f) => f.pdf.loadingTask.destroy()); org.files = []; org.pages = []; renderOrg(); };
 $('#orgSave').onclick = () => guard($('#orgSave'), orgProg, async () => {
   if (!org.pages.length) return;
-  if (!capCheck('maxPages', org.pages.length)) return;
   const out = await runOp('assemble', { files: org.files.map((f) => f.bytes), pages: org.pages.map(({ file, page, rotate }) => ({ file, page, rotate })) }, (f, l) => orgProg.set(f, l));
   const name = org.files.length > 1 ? 'merged.pdf' : baseName(org.files[0].name) + '-edited.pdf';
   downloadBlob(out, name);
@@ -161,7 +133,6 @@ $('#splitRun').onclick = () => guard($('#splitRun'), splitProg, async () => {
   else if (mode === 'ranges') groups = $('#splitRanges').value.split(',').filter((s) => s.trim()).map((r) => parseRanges(r, n));
   else groups = [parseRanges($('#splitExtract').value, n)];
   if (!groups.length || groups.some((g) => !g.length)) throw new Error('Enter the pages to split.');
-  if (!capCheck('maxPages', groups.flat().length)) return;
   const outs = await runOp('split', { bytes: split.bytes, groups }, (f, l) => splitProg.set(f, l));
   const b = baseName(split.name);
   if (outs.length === 1) downloadBlob(outs[0], `${b}-pages.pdf`);
@@ -190,7 +161,6 @@ $('#imgList').addEventListener('click', (e) => {
 });
 $('#imgClear').onclick = () => { images = []; renderImgs(); };
 $('#imgRun').onclick = () => guard($('#imgRun'), imgProg, async () => {
-  if (!capCheck('maxImages', images.length)) return;
   const payload = await Promise.all(images.map(async (im) => ({ bytes: await readFile(im.file), type: im.file.type })));
   const out = await runOp('imagesToPdf', { images: payload, pageSize: $('#imgSize').value, margin: +$('#imgMargin').value }, (f, l) => imgProg.set(f, l));
   downloadBlob(out, 'images.pdf');
@@ -213,7 +183,6 @@ function singleFile(prefix, label) {
 const cmp = singleFile('cmp');
 const cmpProg = progress($('#cmpProg'));
 $('#cmpRun').onclick = () => guard($('#cmpRun'), cmpProg, async () => {
-  if (!(await requirePro('Compression'))) return;
   const r = await runOp('compress', { bytes: cmp.bytes, level: $('input[name=cmpLevel]:checked').value, stripMetadata: $('#cmpStrip').checked }, (f, l) => cmpProg.set(f, l));
   const before = cmp.bytes.byteLength, after = r.bytes.byteLength;
   $('#cmpResult').textContent = r.improved ? `${fmtBytes(before)} → ${fmtBytes(after)} (${Math.round((1 - after / before) * 100)}% smaller, ${r.changed} images recompressed).` : 'This file is already well optimised; the original is kept.';
@@ -223,7 +192,6 @@ $('#cmpRun').onclick = () => guard($('#cmpRun'), cmpProg, async () => {
 const ti = singleFile('ti');
 const tiProg = progress($('#tiProg'));
 $('#tiRun').onclick = () => guard($('#tiRun'), tiProg, async () => {
-  if (!(await requirePro('PDF to images'))) return;
   const pages = $('#tiPages').value.trim() ? parseRanges($('#tiPages').value, ti.count) : undefined;
   const files = await pdfToImages(ti.bytes, { dpi: +$('#tiDpi').value, format: $('#tiFormat').value, pages, baseName: baseName(ti.name) }, (f, l) => tiProg.set(f, l));
   if (files.length === 1) downloadBlob(files[0].bytes, files[0].name, $('#tiFormat').value);
@@ -234,7 +202,6 @@ $('#tiRun').onclick = () => guard($('#tiRun'), tiProg, async () => {
 const ocr = singleFile('ocr');
 const ocrProg = progress($('#ocrProg'));
 $('#ocrRun').onclick = () => guard($('#ocrRun'), ocrProg, async () => {
-  if (!(await requirePro('OCR'))) return;
   ocrProg.set(0, 'Loading the OCR engine…');
   const r = await ocrPdf(ocr.bytes, { skipPagesWithText: $('#ocrSkip').checked }, (f, l) => ocrProg.set(f, l));
   $('#ocrResult').textContent = r.pagesProcessed ? `Recognised ${r.words} words on ${r.pagesProcessed} page${r.pagesProcessed > 1 ? 's' : ''}.` : 'Every page already had text, so nothing needed OCR. Untick "Skip pages" to force it.';
@@ -251,7 +218,6 @@ function renderBatch() {
 }
 $('#batchClear').onclick = () => { batch = []; renderBatch(); };
 $('#batchRun').onclick = () => guard($('#batchRun'), batchProg, async () => {
-  if (!(await requirePro('Batch mode'))) return;
   const op = $('#batchOp').value, results = [];
   if (op === 'merge') {
     const files = await Promise.all(batch.map(readFile));
