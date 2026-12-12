@@ -6,6 +6,7 @@ A Chrome extension (Manifest V3) that views, annotates, fills, signs, merges, sp
 
 | Feature | Tier | Engine |
 |---|---|---|
+| Start screen with local-mode pitch, Open and Make-default buttons | Free | – |
 | Viewer: open files, search, zoom, rotate, thumbnails, recent files | Free | pdf.js (Apache-2.0) |
 | Open PDF links in Local PDF instead of Chrome's viewer (opt-in) | Free | content script + pdf.js |
 | Highlight, text, freehand drawing, images, drawn or typed signatures | Free | pdf.js annotation editor |
@@ -30,6 +31,10 @@ npm test               # end-to-end tests in headless Chrome (needs Chrome at /u
 ```
 
 Load `dist/` with **chrome://extensions → Developer mode → Load unpacked**.
+
+## Trial and plans
+
+On first install the extension stores a trial start date (on the device only) and every feature is unlocked for **90 days** with no key. During the trial nothing is promoted: no PRO badges, no upgrade prompts, no Get Pro button. When it ends, the free plan applies (caps on page tools; Pro tools gated) and the PRO badges and a **Get Pro** button appear. A valid licence key always takes precedence. The trial is local only, so reinstalling resets it; that is the cost of having no server.
 
 ## Licences (Pro)
 
@@ -71,7 +76,8 @@ src/lib/license.js         offline licence check and free caps
 src/lib/netlog.js          in-app network log
 examples/licence-site/     example renewal page, key issuing, Paddle webhook
 scripts/                   key issuing (issue-license.mjs), CLI, icons
-test/e2e.mjs               36 end-to-end checks
+test/e2e.mjs               41 end-to-end checks
+test/screens.mjs           screenshots of the start screen, viewer and tools
 ```
 
 ## Known limits (MVP)

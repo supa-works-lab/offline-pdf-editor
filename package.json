@@ -23,6 +23,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "lucide-static": "^1.91.0",
     "puppeteer-core": "^26.1.0"
   },
   "private": true,

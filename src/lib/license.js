@@ -11,6 +11,8 @@ export const RENEW_URL = __LICENCE_RENEW_URL__;
 export const RENEW_WARNING_DAYS = 7;
 const PRO_PLANS = ['pro', 'teams', 'enterprise'];
 
+export const TRIAL_DAYS = 90;
+
 export const FREE_CAPS = { maxFiles: 5, maxPages: 50, maxImages: 20 };
 
 const b64urlToBytes = (s) => {
@@ -42,13 +44,35 @@ export async function verifyLicense(key, now = Date.now()) {
   }
 }
 
+/** Start the free trial clock (first install). Stored on this device only. */
+export async function ensureTrialStarted() {
+  const { trialStart } = await chrome.storage.local.get('trialStart');
+  if (trialStart) return trialStart;
+  const now = Date.now();
+  await chrome.storage.local.set({ trialStart: now });
+  return now;
+}
+
+export async function getTrial() {
+  const start = await ensureTrialStarted();
+  const end = start + TRIAL_DAYS * 86_400_000;
+  return { start, end, active: Date.now() < end, daysLeft: Math.max(0, Math.ceil((end - Date.now()) / 86_400_000)) };
+}
+
 /**
  * Current licence with a UI-friendly state:
- * none | active | expiring (within RENEW_WARNING_DAYS) | expired | invalid
+ * trial (first TRIAL_DAYS, every feature, no key) | active | expiring (within RENEW_WARNING_DAYS) | expired | invalid | none (trial over, free plan)
  */
 export async function getLicense() {
   const { licenseKey } = await chrome.storage.local.get('licenseKey');
-  if (!licenseKey) return { valid: false, pro: false, state: 'none' };
+  const keyState = licenseKey ? await keyLicense(licenseKey) : { valid: false, pro: false, state: 'none' };
+  if (keyState.pro) return keyState;
+  const trial = await getTrial();
+  if (trial.active) return { valid: false, pro: true, state: 'trial', trial, daysLeft: trial.daysLeft, keyState };
+  return { ...keyState, trial };
+}
+
+async function keyLicense(licenseKey) {
   const r = await verifyLicense(licenseKey);
   const exp = r.payload?.exp ? Date.parse(r.payload.exp) : null;
   const daysLeft = exp ? Math.ceil((exp - Date.now()) / 86_400_000) : null;
@@ -90,13 +114,21 @@ export function openRenewPage(reason = 'renew') {
 export async function mountRenewButton(btn, { always = false } = {}) {
   const render = async () => {
     const l = await getLicense();
-    const show = always || l.state === 'expiring' || (l.state === 'expired' && l.renewable);
+    // Nothing is promoted during the trial. Afterwards: Renew for subscribers, Get Pro for everyone else.
+    const show = l.state !== 'trial' && (always || l.state === 'expiring' || l.state === 'expired' || l.state === 'none' || l.state === 'invalid');
     btn.hidden = !show;
     btn.classList.toggle('warn', l.state === 'expired');
-    btn.textContent = l.state === 'expired' ? 'Pro expired: Renew' : l.state === 'expiring' ? `Renew Pro (${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'} left)` : l.pro ? 'Manage licence' : 'Get Pro';
+    btn.textContent = l.state === 'expired' ? (l.renewable ? 'Pro expired: Renew' : 'Get Pro') : l.state === 'expiring' ? `Renew Pro (${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'} left)` : l.pro ? 'Manage licence' : 'Get Pro';
     btn.title = 'Opens the Local PDF licence page in a new tab. Your new key is sent back to the extension and checked on this device.';
   };
   btn.addEventListener('click', () => openRenewPage(btn.classList.contains('warn') ? 'expired' : 'renew'));
-  chrome.storage.onChanged.addListener((c) => { if (c.licenseKey) render(); });
+  chrome.storage.onChanged.addListener((c) => { if (c.licenseKey || c.trialStart) render(); });
   await render();
+}
+
+/** Tag <html data-plan="trial|pro|free"> so CSS can hide Pro badges while everything is unlocked. */
+export async function markPlan() {
+  const set = async () => { const l = await getLicense(); document.documentElement.dataset.plan = l.state === 'trial' ? 'trial' : l.pro ? 'pro' : 'free'; };
+  chrome.storage.onChanged.addListener((c) => { if (c.licenseKey || c.trialStart) set(); });
+  await set();
 }

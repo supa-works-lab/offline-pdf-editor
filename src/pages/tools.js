@@ -2,16 +2,19 @@ import { loadPdf, renderPage } from '../lib/pdfjs.js';
 import { $, $$, toast, downloadBlob, baseName, dropZone, fmtBytes, progress, parseRanges } from '../lib/ui.js';
 import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { runOp } from '../lib/pdfops.js';
-import { isPro, getLicense, mountRenewButton, openRenewPage, FREE_CAPS } from '../lib/license.js';
+import { isPro, getLicense, mountRenewButton, openRenewPage, markPlan, FREE_CAPS } from '../lib/license.js';
 import { pdfToImages, ocrPdf } from '../lib/raster.js';
 import { zipSync } from 'fflate';
 
+import { applyIcons } from '../lib/icons.js';
+applyIcons();
+markPlan();
 mountNetLog($('#netlog'));
 let PRO = false;
 async function refreshPlan() {
   const l = await getLicense();
   PRO = l.pro;
-  $('#plan').textContent = l.pro ? `Pro licence active${l.daysLeft != null ? `, renews in ${l.daysLeft} days` : ''}` : l.state === 'expired' ? 'Pro licence expired, free plan limits apply' : `Free plan: up to ${FREE_CAPS.maxFiles} files and ${FREE_CAPS.maxPages} pages per job`;
+  $('#plan').textContent = l.state === 'trial' ? '' : l.pro ? `Pro licence active${l.daysLeft != null ? `, renews in ${l.daysLeft} days` : ''}` : l.state === 'expired' ? 'Pro licence expired, free plan limits apply' : `Free plan: up to ${FREE_CAPS.maxFiles} files and ${FREE_CAPS.maxPages} pages per job`;
 }
 refreshPlan();
 mountRenewButton($('#renewBtn'));

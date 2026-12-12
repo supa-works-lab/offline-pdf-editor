@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 // In-app network log. Lists every request this page made to anything outside the extension
 // (there should be none) plus any request the content security policy blocked.
 const external = [];
@@ -19,7 +20,7 @@ function notify() { for (const l of listeners) l(); }
 
 export function mountNetLog(button) {
   const render = () => {
-    button.textContent = `● Network: ${external.length} external`;
+    button.innerHTML = `${icon(external.length ? 'wifi-off' : 'shield-check')}<span>${external.length} external requests</span>`;
     button.classList.toggle('bad', external.length > 0);
     button.title = 'Requests this page sent outside your device. It should stay at 0.';
   };

@@ -8,30 +8,31 @@
 <script type="module" src="tools.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/icon32.png" alt="">Local PDF</a><span class="muted">Tools</span><span class="spacer"></span><span id="plan" class="muted small"></span><button id="renewBtn" class="renew" hidden></button><a href="viewer.html"><button>Viewer</button></a><a href="options.html"><button title="Settings">⚙</button></a><button id="netlog" class="netbtn"></button></header>
+<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/icon32.png" alt=""><span>Local <b>PDF</b></span></a><span class="crumb">Tools</span><span class="spacer"></span><span id="plan" class="muted small"></span><button id="renewBtn" class="renew" hidden></button><a href="viewer.html"><button class="ghost" data-icon="file-text">Viewer</button></a><a href="options.html"><button class="ghost icon-only" data-icon="settings" title="Settings"></button></a><button id="netlog" class="netbtn"></button></header>
 <div class="layout">
-  <nav id="nav">
-    <a href="#organize">Merge &amp; organise</a>
-    <a href="#split">Split</a>
-    <a href="#images">Images to PDF</a>
-    <a href="#compress">Compress<span class="pro-badge">PRO</span></a>
-    <a href="#toimages">PDF to images<span class="pro-badge">PRO</span></a>
-    <a href="#ocr">OCR (searchable PDF)<span class="pro-badge">PRO</span></a>
-    <a href="#batch">Batch<span class="pro-badge">PRO</span></a>
+  <nav id="nav"><div class="nav-title">Tools</div>
+    <a href="#organize" data-icon="files">Merge &amp; organise</a>
+    <a href="#split" data-icon="scissors">Split</a>
+    <a href="#images" data-icon="images">Images to PDF</a>
+    <a href="#compress" data-icon="minimize-2">Compress<span class="pro-badge">PRO</span></a>
+    <a href="#toimages" data-icon="image-down">PDF to images<span class="pro-badge">PRO</span></a>
+    <a href="#ocr" data-icon="scan-text">OCR (searchable PDF)<span class="pro-badge">PRO</span></a>
+    <a href="#batch" data-icon="layers">Batch<span class="pro-badge">PRO</span></a>
+    <div class="nav-note" data-icon="shield-check">Files are processed in this tab. Nothing is uploaded.</div>
   </nav>
   <main>
     <section data-tool="organize">
       <h2>Merge &amp; organise pages</h2>
       <p class="muted">Add one or more PDFs, then drag pages to reorder, rotate or delete them. Download them as one file.</p>
-      <div class="dropzone" id="orgDrop"><span class="dz-hint">Drop PDFs here or click to add</span></div>
+      <div class="dropzone" id="orgDrop"><span class="dz-hint" data-icon="upload">Drop PDFs here or click to add</span></div>
       <div class="toolbar" id="orgBar" hidden>
         <span id="orgInfo" class="muted"></span><span class="spacer"></span>
         <button id="orgSelAll">Select all</button>
-        <button id="orgRotL" title="Rotate selected left">↺ Rotate</button>
-        <button id="orgRotR" title="Rotate selected right">↻ Rotate</button>
-        <button id="orgDel">Delete selected</button>
+        <button id="orgRotL" data-icon="rotate-ccw" title="Rotate selected left">Rotate</button>
+        <button id="orgRotR" data-icon="rotate-cw" title="Rotate selected right">Rotate</button>
+        <button id="orgDel" data-icon="trash-2">Delete selected</button>
         <button id="orgClear">Start over</button>
-        <button id="orgSave" class="primary">Download PDF</button>
+        <button id="orgSave" class="primary" data-icon="download">Download PDF</button>
       </div>
       <div class="progress" id="orgProg" hidden><div class="bar"></div><span class="label"></span></div>
       <div id="orgGrid" class="grid"></div>
@@ -39,7 +40,7 @@
 
     <section data-tool="split" hidden>
       <h2>Split a PDF</h2>
-      <div class="dropzone" id="splitDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div class="dropzone" id="splitDrop"><span class="dz-hint" data-icon="upload">Drop a PDF here or click to choose</span></div>
       <div id="splitOpts" class="opts" hidden>
         <p id="splitInfo"></p>
         <label><input type="radio" name="splitMode" value="each" checked> One file per page</label>
@@ -54,7 +55,7 @@
     <section data-tool="images" hidden>
       <h2>Images to PDF</h2>
       <p class="muted">JPG, PNG, WebP, GIF and BMP. Each image becomes a page.</p>
-      <div class="dropzone" id="imgDrop"><span class="dz-hint">Drop images here or click to add</span></div>
+      <div class="dropzone" id="imgDrop"><span class="dz-hint" data-icon="upload">Drop images here or click to add</span></div>
       <div id="imgList" class="img-list"></div>
       <div id="imgOpts" class="opts" hidden>
         <label>Page size <select id="imgSize"><option value="fit">Same as image</option><option value="a4">A4</option><option value="letter">US Letter</option></select></label>
@@ -67,7 +68,7 @@
     <section data-tool="compress" hidden>
       <h2>Compress a PDF</h2>
       <p class="muted">Re-encodes photos and scans inside the file and rewrites its structure. Text and vector graphics stay sharp and selectable.</p>
-      <div class="dropzone" id="cmpDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div class="dropzone" id="cmpDrop"><span class="dz-hint" data-icon="upload">Drop a PDF here or click to choose</span></div>
       <div id="cmpOpts" class="opts" hidden>
         <p id="cmpInfo"></p>
         <label><input type="radio" name="cmpLevel" value="light"> Light: best quality</label>
@@ -82,7 +83,7 @@
 
     <section data-tool="toimages" hidden>
       <h2>PDF to images</h2>
-      <div class="dropzone" id="tiDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div class="dropzone" id="tiDrop"><span class="dz-hint" data-icon="upload">Drop a PDF here or click to choose</span></div>
       <div id="tiOpts" class="opts" hidden>
         <p id="tiInfo"></p>
         <label>Format <select id="tiFormat"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></label>
@@ -96,7 +97,7 @@
     <section data-tool="ocr" hidden>
       <h2>OCR: make a scanned PDF searchable</h2>
       <p class="muted">Recognises English text on scanned pages and adds an invisible text layer, so you can search, select and copy. The pages look exactly as before. Best effort: accuracy depends on scan quality.</p>
-      <div class="dropzone" id="ocrDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div class="dropzone" id="ocrDrop"><span class="dz-hint" data-icon="upload">Drop a PDF here or click to choose</span></div>
       <div id="ocrOpts" class="opts" hidden>
         <p id="ocrInfo"></p>
         <label><input type="checkbox" id="ocrSkip" checked> Skip pages that already contain text</label>
@@ -109,7 +110,7 @@
     <section data-tool="batch" hidden>
       <h2>Batch</h2>
       <p class="muted">Run one operation on many PDFs and download the results as a ZIP.</p>
-      <div class="dropzone" id="batchDrop"><span class="dz-hint">Drop PDFs here or click to add</span></div>
+      <div class="dropzone" id="batchDrop"><span class="dz-hint" data-icon="upload">Drop PDFs here or click to add</span></div>
       <ul id="batchList" class="batch-list"></ul>
       <div id="batchOpts" class="opts" hidden>
         <label>Operation <select id="batchOp"><option value="compress">Compress (balanced)</option><option value="compress-strong">Compress (strong)</option><option value="ocr">OCR</option><option value="toimages">PDF to PNG images</option><option value="merge">Merge into one PDF</option></select></label>

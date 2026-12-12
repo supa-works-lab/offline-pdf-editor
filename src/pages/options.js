@@ -2,6 +2,11 @@ import { $, toast } from '../lib/ui.js';
 import { mountNetLog } from '../lib/netlog.js';
 import { verifyLicense, getLicense, mountRenewButton } from '../lib/license.js';
 import { clearDrafts } from '../lib/drafts.js';
+import { setDefaultViewer } from '../lib/takeover.js';
+import { applyIcons } from '../lib/icons.js';
+import { markPlan } from '../lib/license.js';
+applyIcons();
+markPlan();
 
 mountNetLog($('#netlog'));
 $('#version').textContent = chrome.runtime.getManifest().version;
@@ -17,14 +22,7 @@ async function refreshTakeover() {
   $('#takeoverStatus').className = 'status ' + (takeover && granted ? 'ok' : 'muted');
 }
 $('#takeover').addEventListener('change', async (e) => {
-  if (e.target.checked) {
-    const ok = await chrome.permissions.request(ALL);
-    await chrome.storage.local.set({ takeover: ok });
-  } else {
-    await chrome.storage.local.set({ takeover: false });
-    await chrome.permissions.remove(ALL).catch(() => {});
-  }
-  await chrome.runtime.sendMessage({ type: 'syncTakeover' }).catch(() => {});
+  await setDefaultViewer(e.target.checked);
   refreshTakeover();
 });
 refreshTakeover();
@@ -35,7 +33,8 @@ async function refreshLicense() {
   $('#licenseKey').value = licenseKey;
   const l = await getLicense();
   const s = $('#licenseStatus');
-  if (!licenseKey) { s.textContent = 'Free plan.'; s.className = 'status muted'; return; }
+  if (l.state === 'trial') { s.textContent = `Free trial: every feature is unlocked for ${l.daysLeft} more day${l.daysLeft === 1 ? '' : 's'}. No key needed.`; s.className = 'status ok'; return; }
+  if (!licenseKey) { s.textContent = 'Your 90-day trial has ended. You are on the free plan.'; s.className = 'status muted'; return; }
   const until = l.payload?.exp ? new Date(l.payload.exp).toLocaleDateString() : null;
   s.textContent = l.valid ? `Active: ${l.payload.plan.toUpperCase()} licence for ${l.payload.name}${until ? `, valid until ${until} (${l.daysLeft} days)` : ''}.` : l.state === 'expired' ? `Expired on ${until}. Renew to keep Pro.` : `Not valid: ${l.reason}`;
   s.className = 'status ' + (l.state === 'active' ? 'ok' : l.state === 'expiring' ? '' : 'bad');
@@ -51,7 +50,7 @@ $('#saveKey').onclick = async () => {
 $('#removeKey').onclick = async () => { await chrome.storage.local.remove('licenseKey'); refreshLicense(); };
 refreshLicense();
 mountRenewButton($('#renewBtn'), { always: true });
-chrome.storage.onChanged.addListener((c) => { if (c.licenseKey) refreshLicense(); });
+chrome.storage.onChanged.addListener((c) => { if (c.licenseKey || c.trialStart) refreshLicense(); });
 
 // --- storage
 $('#clearDrafts').onclick = async () => { await clearDrafts(); $('#storageStatus').textContent = 'Recent files and drafts deleted.'; };

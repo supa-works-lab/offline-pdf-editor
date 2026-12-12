@@ -128,6 +128,7 @@ const upload = async (page, sel, ...paths) => { const input = await page.$(`${se
 try {
   // ---------- viewer ----------
   const v = await newPage(extUrl('viewer.html'));
+  check('start screen: hero, open and make-default buttons', await v.evaluate(() => !!document.querySelector('.hero h1') && !!document.querySelector('#ctaOpen') && /Make default/.test(document.querySelector('#ctaDefault').textContent) && !document.querySelector('#empty').hidden));
   await upload(v, '#dz', files.text);
   await v.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 }).catch(async (e) => { await v.screenshot({ path: tmp + '/viewer-fail.png' }); console.log(tmp); throw e; });
   check('viewer renders pages', (await v.$$('.page')).length === 3);
@@ -191,10 +192,19 @@ try {
   await v2.waitForSelector('#recent .item', { timeout: 5000 }).then(() => check('recent files kept in OPFS', true)).catch(() => check('recent files kept in OPFS', false));
   await v2.close();
 
-  // licence gating then activation
+  // 90-day trial: everything unlocked, nothing promoted
+  check('trial: no PRO badges or Get Pro button', await v.evaluate(() => document.documentElement.dataset.plan === 'trial' && [...document.querySelectorAll('.pro-badge')].every((b) => !b.offsetParent) && document.querySelector('#renewBtn').hidden));
+  await v.click('#btnRedact');
+  await v.waitForSelector('body.redacting', { timeout: 3000 }).catch(() => {});
+  check('trial: Pro features work without a key', (await v.evaluate(() => document.body.classList.contains('redacting'))) && !(await v.$('dialog[open]')));
+  await v.click('#redactDone');
+  // trial over: free plan, Pro gated, Get Pro offered
+  await v.evaluate(() => chrome.storage.local.set({ trialStart: Date.now() - 91 * 864e5 }));
+  await v.waitForSelector('#renewBtn:not([hidden])', { timeout: 3000 }).catch(() => {});
+  check('after trial: PRO badges and Get Pro appear', await v.evaluate(() => document.documentElement.dataset.plan === 'free' && /Get Pro/.test(document.querySelector('#renewBtn').textContent)));
   await v.click('#btnRedact');
   await sleep(300);
-  check('redaction gated without licence', !!(await v.$('dialog[open]')));
+  check('after trial: redaction gated without licence', !!(await v.$('dialog[open]')));
   await v.keyboard.press('Escape');
   const key = execSync(`node ${path.join(root, 'scripts/make-license.mjs')} Tester t@example.com pro`).toString().trim();
   const opt = await newPage(extUrl('options.html'));
@@ -322,6 +332,10 @@ try {
   let tkOk = false;
   if (frame) tkOk = await frame.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 }).then(() => true).catch(() => false);
   check('takeover opens tab PDFs in Local PDF viewer', tkOk && (await tk.title()) === 'report.pdf');
+  const land = await newPage(extUrl('viewer.html'));
+  await land.waitForSelector('#ctaDefault.is-default', { timeout: 3000 }).catch(() => {});
+  check('start screen shows Local PDF as default viewer', !!(await land.$('#ctaDefault.is-default')) && (await land.$$('.feature')).length === 9);
+  await land.close();
 
   // ---------- subscription renewal ----------
   const real = JSON.parse(fs.readFileSync(path.join(root, 'dist/manifest.json')));

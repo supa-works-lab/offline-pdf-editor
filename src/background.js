@@ -1,4 +1,4 @@
-import { acceptIncomingKey, LICENCE_ORIGIN } from './lib/license.js';
+import { acceptIncomingKey, ensureTrialStarted, LICENCE_ORIGIN } from './lib/license.js';
 
 // Service worker: opens the viewer, and (only if the user opts in) registers the PDF takeover script.
 const TAKEOVER_ID = 'localpdf-takeover';
@@ -6,7 +6,8 @@ const TAKEOVER_ID = 'localpdf-takeover';
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') }));
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('options.html#welcome') });
+  await ensureTrialStarted(); // 90-day full trial starts on first install
+  if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html?welcome=1') });
   await syncTakeover();
 });
 chrome.runtime.onStartup.addListener(syncTakeover);

@@ -51,7 +51,7 @@ for (const f of ['tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.j
 copy(nm('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'), 'vendor/tesseract/lang/eng.traineddata.gz');
 
 // Licences of bundled third-party code
-const lic = ['pdfjs-dist', 'pdf-lib', 'tesseract.js', 'tesseract.js-core', 'fflate', '@pdf-lib/fontkit'];
+const lic = ['pdfjs-dist', 'pdf-lib', 'tesseract.js', 'tesseract.js-core', 'fflate', '@pdf-lib/fontkit', 'lucide-static'];
 let txt = 'Third-party software bundled in this extension\n\n';
 for (const p of lic) {
   const dir = nm(p);
@@ -77,6 +77,7 @@ const opts = {
     'pdfops.worker': 'src/lib/pdfops.worker.js',
   },
   logLevel: 'info',
+  loader: { '.svg': 'text' },
   define: { __LICENCE_ORIGIN__: JSON.stringify(LICENCE_ORIGIN), __LICENCE_RENEW_URL__: JSON.stringify(LICENCE_RENEW_URL) },
 };
 // Content script must be a classic script (no ESM)

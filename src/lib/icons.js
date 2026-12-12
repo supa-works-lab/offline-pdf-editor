@@ -1,0 +1,110 @@
+// Lucide icons (ISC licence), bundled at build time as text. No icon font, no CDN.
+import i0 from 'lucide-static/icons/folder-open.svg';
+import i1 from 'lucide-static/icons/download.svg';
+import i2 from 'lucide-static/icons/panel-left.svg';
+import i3 from 'lucide-static/icons/chevron-left.svg';
+import i4 from 'lucide-static/icons/chevron-right.svg';
+import i5 from 'lucide-static/icons/zoom-in.svg';
+import i6 from 'lucide-static/icons/zoom-out.svg';
+import i7 from 'lucide-static/icons/rotate-cw.svg';
+import i8 from 'lucide-static/icons/mouse-pointer-2.svg';
+import i9 from 'lucide-static/icons/highlighter.svg';
+import i10 from 'lucide-static/icons/type.svg';
+import i11 from 'lucide-static/icons/pen-line.svg';
+import i12 from 'lucide-static/icons/image.svg';
+import i13 from 'lucide-static/icons/signature.svg';
+import i14 from 'lucide-static/icons/square-dashed.svg';
+import i15 from 'lucide-static/icons/search.svg';
+import i16 from 'lucide-static/icons/chevron-up.svg';
+import i17 from 'lucide-static/icons/chevron-down.svg';
+import i18 from 'lucide-static/icons/wrench.svg';
+import i19 from 'lucide-static/icons/settings.svg';
+import i20 from 'lucide-static/icons/shield-check.svg';
+import i21 from 'lucide-static/icons/lock.svg';
+import i22 from 'lucide-static/icons/wifi-off.svg';
+import i23 from 'lucide-static/icons/files.svg';
+import i24 from 'lucide-static/icons/scissors.svg';
+import i25 from 'lucide-static/icons/images.svg';
+import i26 from 'lucide-static/icons/minimize-2.svg';
+import i27 from 'lucide-static/icons/scan-text.svg';
+import i28 from 'lucide-static/icons/image-down.svg';
+import i29 from 'lucide-static/icons/layers.svg';
+import i30 from 'lucide-static/icons/file-pen.svg';
+import i31 from 'lucide-static/icons/check.svg';
+import i32 from 'lucide-static/icons/sparkles.svg';
+import i33 from 'lucide-static/icons/hard-drive.svg';
+import i34 from 'lucide-static/icons/cpu.svg';
+import i35 from 'lucide-static/icons/upload.svg';
+import i36 from 'lucide-static/icons/rotate-ccw.svg';
+import i37 from 'lucide-static/icons/trash-2.svg';
+import i38 from 'lucide-static/icons/x.svg';
+import i39 from 'lucide-static/icons/eye-off.svg';
+import i40 from 'lucide-static/icons/file-text.svg';
+import i41 from 'lucide-static/icons/text-cursor-input.svg';
+import i42 from 'lucide-static/icons/arrow-right.svg';
+import i43 from 'lucide-static/icons/badge-check.svg';
+import i44 from 'lucide-static/icons/pen-tool.svg';
+import i45 from 'lucide-static/icons/square-check-big.svg';
+import i46 from 'lucide-static/icons/monitor-check.svg';
+const ICONS = {
+  'folder-open': i0,
+  'download': i1,
+  'panel-left': i2,
+  'chevron-left': i3,
+  'chevron-right': i4,
+  'zoom-in': i5,
+  'zoom-out': i6,
+  'rotate-cw': i7,
+  'mouse-pointer-2': i8,
+  'highlighter': i9,
+  'type': i10,
+  'pen-line': i11,
+  'image': i12,
+  'signature': i13,
+  'square-dashed': i14,
+  'search': i15,
+  'chevron-up': i16,
+  'chevron-down': i17,
+  'wrench': i18,
+  'settings': i19,
+  'shield-check': i20,
+  'lock': i21,
+  'wifi-off': i22,
+  'files': i23,
+  'scissors': i24,
+  'images': i25,
+  'minimize-2': i26,
+  'scan-text': i27,
+  'image-down': i28,
+  'layers': i29,
+  'file-pen': i30,
+  'check': i31,
+  'sparkles': i32,
+  'hard-drive': i33,
+  'cpu': i34,
+  'upload': i35,
+  'rotate-ccw': i36,
+  'trash-2': i37,
+  'x': i38,
+  'eye-off': i39,
+  'file-text': i40,
+  'text-cursor-input': i41,
+  'arrow-right': i42,
+  'badge-check': i43,
+  'pen-tool': i44,
+  'square-check-big': i45,
+  'monitor-check': i46,
+};
+const clean = (svg) => svg.replace(/<!--[\s\S]*?-->/, '').trim();
+export function icon(name, cls = '') {
+  const s = ICONS[name];
+  if (!s) return '';
+  return clean(s).replace('<svg', `<svg aria-hidden="true" focusable="false" class="ic ${cls}"`).replace(/class="lucide[^"]*"/, '');
+}
+/** Prepend an icon to every element with data-icon="name". */
+export function applyIcons(root = document) {
+  for (const el of root.querySelectorAll('[data-icon]:not([data-icon-done])')) {
+    el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
+    el.dataset.iconDone = '1';
+  }
+}

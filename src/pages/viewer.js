@@ -3,10 +3,14 @@ import { EventBus, PDFViewer, PDFLinkService, PDFFindController } from 'pdfjs-di
 import { $, $$, toast, downloadBlob, baseName, dropZone, fmtBytes } from '../lib/ui.js';
 import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { saveDraft, loadDraft, listDrafts, deleteDraft, newId } from '../lib/drafts.js';
-import { isPro, mountRenewButton, openRenewPage } from '../lib/license.js';
+import { isPro, mountRenewButton, openRenewPage, markPlan } from '../lib/license.js';
+import { applyIcons, icon } from '../lib/icons.js';
+import { isDefaultViewer, setDefaultViewer } from '../lib/takeover.js';
 import { applyRedactions } from '../lib/raster.js';
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
+applyIcons();
+markPlan();
 mountNetLog($('#netlog'));
 mountRenewButton($('#renewBtn'));
 chrome.storage.onChanged.addListener((c) => { if (c.licenseKey?.newValue && c.licenseKey.oldValue) toast('Licence renewed. Thank you!', 'ok'); });
@@ -52,6 +56,7 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     linkService.setDocument(pdf, null);
     document.title = `${name} – Local PDF`;
     $('#empty').hidden = true;
+    document.body.classList.remove('no-doc');
     $('#pageCount').textContent = `/ ${pdf.numPages}`;
     $('#pageNum').max = pdf.numPages;
     $$('.topbar [disabled]').forEach((b) => (b.disabled = false));
@@ -94,9 +99,9 @@ async function showRecent() {
   const list = await listDrafts().catch(() => []);
   const box = $('#recent');
   if (!list.length) { box.innerHTML = ''; return; }
-  box.innerHTML = '<h4>Recent on this device</h4>' + list.slice(0, 8).map((d) => `<div class="item" data-id="${d.id}"><span>${escapeHtml(d.name)}${d.edited ? ' <span class="muted">(edited)</span>' : ''}</span><span class="muted">${fmtBytes(d.size)} · ${new Date(d.savedAt).toLocaleDateString()} <button title="Forget">✕</button></span></div>`).join('');
+  box.innerHTML = '<h4>Recent on this device</h4><div class="list">' + list.slice(0, 6).map((d) => `<div class="item" data-id="${d.id}"><span class="doc-ic">${icon(d.edited ? 'file-pen' : 'file-text')}</span><span class="meta"><div class="name">${escapeHtml(d.name)}</div><div class="sub">${d.edited ? 'Edited · ' : ''}${fmtBytes(d.size)} · ${new Date(d.savedAt).toLocaleDateString()}</div></span><button title="Forget this file">${icon('x')}</button></div>`).join('') + '</div>';
   $$('.item', box).forEach((el) => el.addEventListener('click', async (e) => {
-    if (e.target.tagName === 'BUTTON') { e.stopPropagation(); await deleteDraft(el.dataset.id); return showRecent(); }
+    if (e.target.closest('button')) { e.stopPropagation(); await deleteDraft(el.dataset.id); return showRecent(); }
     const { bytes, meta } = await loadDraft(el.dataset.id);
     openBytes(bytes, meta.name, { draftId: meta.id, persist: false });
   }));
@@ -252,7 +257,7 @@ async function renderSavedSigs() {
     d.className = 'sig' + (sigSelected === i ? ' sel' : '');
     d.innerHTML = `<img src="${s}" alt="signature"><button title="Delete">✕</button>`;
     d.onclick = (e) => {
-      if (e.target.tagName === 'BUTTON') { signatures.splice(i, 1); chrome.storage.local.set({ signatures }).then(renderSavedSigs); return; }
+      if (e.target.closest('button')) { signatures.splice(i, 1); chrome.storage.local.set({ signatures }).then(renderSavedSigs); return; }
       sigSelected = i; renderSavedSigs();
     };
     box.append(d);
@@ -419,3 +424,21 @@ if (params0.get('draft')) {
   });
   window.parent.postMessage({ type: 'localpdf:ready' }, '*');
 } else showRecent();
+
+// ---------- landing ----------
+$('#ctaOpen').onclick = () => fileInput.click();
+$$('.feature[data-act=open]').forEach((f) => f.addEventListener('click', () => fileInput.click()));
+async function renderDefaultCta() {
+  const on = await isDefaultViewer();
+  const b = $('#ctaDefault');
+  b.classList.toggle('is-default', on);
+  b.innerHTML = icon(on ? 'check' : 'monitor-check') + (on ? 'Default PDF viewer' : 'Make default PDF viewer');
+  $('#defaultNote').innerHTML = on ? 'PDFs you open in Chrome now open here. <a href="options.html" target="_blank">Change in Settings</a>' : 'Open every PDF link in Local PDF. Chrome will ask for permission to read the PDFs you open.';
+}
+$('#ctaDefault').onclick = async () => {
+  if (await isDefaultViewer()) return chrome.runtime.openOptionsPage();
+  const ok = await setDefaultViewer(true);
+  toast(ok ? 'Done. PDFs you open in Chrome will now open in Local PDF.' : 'Chrome did not grant access, so nothing changed.', ok ? 'ok' : 'error');
+  renderDefaultCta();
+};
+if (window.parent === window) renderDefaultCta();

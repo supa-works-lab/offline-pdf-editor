@@ -5,9 +5,11 @@
 <title>Local PDF – Settings</title>
 <link rel="stylesheet" href="common.css">
 <style>
-  main { max-width:760px; margin:24px auto; padding:0 16px; }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
-  section h2 { margin:0 0 8px; font-size:17px; }
+  main { max-width:780px; margin:32px auto; padding:0 16px; }
+  .crumb { color:var(--muted); font-weight:600; padding-left:10px; border-left:1px solid var(--line); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px 24px; margin-bottom:16px; box-shadow:var(--shadow-sm); }
+  section h2 { margin:0 0 8px; font-size:17px; display:flex; align-items:center; gap:10px; }
+  section h2 .ic { width:20px; height:20px; color:var(--accent); }
   .switch { display:flex; align-items:center; gap:10px; font-weight:600; }
   textarea { width:100%; min-height:70px; font-family:ui-monospace, monospace; font-size:12px; }
   .status { margin-top:8px; }
@@ -19,20 +21,20 @@
 <script type="module" src="options.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/icon32.png" alt="">Local PDF</a><span class="muted">Settings</span><span class="spacer"></span><a href="viewer.html"><button>Viewer</button></a><a href="tools.html"><button>Tools</button></a><button id="netlog" class="netbtn"></button></header>
+<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/icon32.png" alt=""><span>Local <b>PDF</b></span></a><span class="crumb">Settings</span><span class="spacer"></span><a href="viewer.html"><button class="ghost" data-icon="file-text">Viewer</button></a><a href="tools.html"><button class="ghost" data-icon="wrench">Tools</button></a><button id="netlog" class="netbtn"></button></header>
 <main>
   <section id="welcome" hidden>
     <h2>Welcome to Local PDF</h2>
     <p>Your PDFs are opened, edited and converted on this computer. The extension has no permission to reach the internet from its editor, so there is nothing to upload to. Click the toolbar icon to open the viewer, or open the <a href="tools.html">Tools</a> page to merge, split or compress files.</p>
   </section>
   <section>
-    <h2>Open PDF links in Local PDF</h2>
-    <label class="switch"><input id="takeover" type="checkbox"> Replace Chrome's PDF viewer</label>
+    <h2 data-icon="monitor-check">Default PDF viewer</h2>
+    <label class="switch"><input id="takeover" type="checkbox"> Open PDF links in Local PDF instead of Chrome's viewer</label>
     <p class="muted">When a tab shows a PDF, Local PDF re-reads that same file from the tab and opens it in its own viewer, so you can annotate, sign and fill it right away. Chrome will ask you to allow access to sites, because the extension has to be able to read the PDF the tab is showing. Turning this off removes the access again. For PDFs on your disk (<code>file://</code>), also switch on "Allow access to file URLs" on the extension's details page.</p>
     <div id="takeoverStatus" class="status"></div>
   </section>
   <section id="licence">
-    <h2>Licence</h2>
+    <h2 data-icon="badge-check">Licence</h2>
     <p class="muted">Pro unlocks compression, PDF to images, OCR, true redaction, batch mode and removes the page and file caps. Your key is verified on this device with a built-in public key; it is never sent anywhere.</p>
     <p class="muted">Subscription keys carry an end date. Before it, a Renew button appears; it opens the licence website in a new tab, and once you have renewed there, that page hands the new key straight to the extension. The extension itself never contacts the website.</p>
     <textarea id="licenseKey" placeholder="Paste your licence key"></textarea>
@@ -40,7 +42,7 @@
     <div id="licenseStatus" class="status"></div>
   </section>
   <section>
-    <h2>Privacy and verification</h2>
+    <h2 data-icon="shield-check">Privacy and verification</h2>
     <ul class="checks">
       <li>The editor pages run under a content security policy that only allows connections to the extension itself (<code>connect-src 'self' blob: data:</code>). A browser blocks anything else, even if the code tried.</li>
       <li>The manifest requests no host permissions by default. Site access is optional and only used by the PDF-link setting above.</li>
@@ -50,14 +52,14 @@
     <p class="muted">To check for yourself: read <code>manifest.json</code>, or open DevTools → Network on any Local PDF page while you work.</p>
   </section>
   <section>
-    <h2>Data stored on this device</h2>
+    <h2 data-icon="hard-drive">Data stored on this device</h2>
     <p class="muted">Recent files and drafts are kept in the browser's private file storage for this extension; saved signatures in extension storage. Neither is synced.</p>
     <div style="display:flex;gap:8px"><button id="clearDrafts">Delete recent files and drafts</button><button id="clearSigs">Delete saved signatures</button></div>
     <div id="storageStatus" class="status muted"></div>
   </section>
   <section>
-    <h2>About</h2>
-    <p class="muted">Version <span id="version"></span>. Built on pdf.js (Apache-2.0), pdf-lib (MIT), Tesseract.js (Apache-2.0) and fflate (MIT). <a href="THIRD_PARTY_LICENSES.txt" target="_blank">Third-party licences</a>.</p>
+    <h2 data-icon="sparkles">About</h2>
+    <p class="muted">Version <span id="version"></span>. Built on pdf.js (Apache-2.0), pdf-lib (MIT), Tesseract.js (Apache-2.0) and fflate (MIT) and Lucide icons (ISC). <a href="THIRD_PARTY_LICENSES.txt" target="_blank">Third-party licences</a>.</p>
   </section>
 </main>
 </body>

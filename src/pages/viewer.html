@@ -8,44 +8,48 @@
 <link rel="stylesheet" href="viewer.css">
 <script type="module" src="viewer.js"></script>
 </head>
-<body>
+<body class="no-doc">
 <header class="topbar">
-  <a class="brand" href="viewer.html" target="_blank" title="Local PDF"><img src="icons/icon32.png" alt=""><span class="brand-name">Local PDF</span></a>
-  <button id="btnOpen" title="Open a PDF (Ctrl+O)">Open</button>
-  <button id="btnSave" class="primary" disabled title="Download with your changes (Ctrl+S)">Save</button>
-  <span class="sep"></span>
-  <button id="btnSidebar" disabled title="Thumbnails">▤</button>
-  <button id="btnPrev" disabled title="Previous page">‹</button>
-  <input id="pageNum" type="number" min="1" value="1" disabled> <span id="pageCount" class="muted">/ 0</span>
-  <button id="btnNext" disabled title="Next page">›</button>
-  <span class="sep"></span>
-  <button id="btnZoomOut" disabled title="Zoom out">−</button>
-  <select id="zoom" disabled>
-    <option value="auto">Auto</option><option value="page-fit">Fit page</option><option value="page-width">Fit width</option>
-    <option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option>
-  </select>
-  <button id="btnZoomIn" disabled title="Zoom in">+</button>
-  <button id="btnRotate" disabled title="Rotate view">⟳</button>
-  <span class="sep"></span>
-  <div id="editTools" class="edit-tools">
-    <button data-mode="0" class="active" disabled title="Select and fill forms">Select</button>
-    <button data-mode="9" disabled title="Highlight text">Highlight</button>
-    <button data-mode="3" disabled title="Add text">Text</button>
-    <button data-mode="15" disabled title="Draw">Draw</button>
-    <button data-mode="13" disabled title="Insert an image">Image</button>
-    <button id="btnSign" disabled title="Add a signature">Sign</button>
-    <button id="btnRedact" disabled title="Mark areas to remove permanently">Redact<span class="pro-badge">PRO</span></button>
+  <a class="brand" href="viewer.html" target="_blank" title="Local PDF"><img src="icons/icon32.png" alt=""><span class="brand-name">Local <b>PDF</b></span></a>
+  <button id="btnOpen" data-icon="folder-open" title="Open a PDF (Ctrl+O)">Open</button>
+  <button id="btnSave" class="primary doc-only" data-icon="download" disabled title="Download with your changes (Ctrl+S)">Save</button>
+  <span class="sep doc-only"></span>
+  <div class="group doc-only">
+    <button id="btnSidebar" class="icon-only" data-icon="panel-left" disabled title="Thumbnails"></button>
+    <button id="btnPrev" class="icon-only" data-icon="chevron-left" disabled title="Previous page"></button>
+    <input id="pageNum" type="number" min="1" value="1" disabled title="Page"><span id="pageCount" class="muted">/ 0</span>
+    <button id="btnNext" class="icon-only" data-icon="chevron-right" disabled title="Next page"></button>
   </div>
-  <span id="editParams" class="edit-params"></span>
+  <div class="group doc-only">
+    <button id="btnZoomOut" class="icon-only" data-icon="zoom-out" disabled title="Zoom out"></button>
+    <select id="zoom" disabled title="Zoom">
+      <option value="auto">Auto</option><option value="page-fit">Fit page</option><option value="page-width">Fit width</option>
+      <option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option>
+    </select>
+    <button id="btnZoomIn" class="icon-only" data-icon="zoom-in" disabled title="Zoom in"></button>
+    <button id="btnRotate" class="icon-only" data-icon="rotate-cw" disabled title="Rotate view"></button>
+  </div>
+  <div id="editTools" class="group edit-tools doc-only">
+    <button data-mode="0" data-icon="mouse-pointer-2" class="active" disabled title="Select and fill forms"><span class="lbl">Select</span></button>
+    <button data-mode="9" data-icon="highlighter" disabled title="Highlight text"><span class="lbl">Highlight</span></button>
+    <button data-mode="3" data-icon="type" disabled title="Add text"><span class="lbl">Text</span></button>
+    <button data-mode="15" data-icon="pen-line" disabled title="Draw"><span class="lbl">Draw</span></button>
+    <button data-mode="13" data-icon="image" disabled title="Insert an image"><span class="lbl">Image</span></button>
+    <button id="btnSign" data-icon="signature" disabled title="Add a signature"><span class="lbl">Sign</span></button>
+    <button id="btnRedact" data-icon="square-dashed" disabled title="Mark areas to remove permanently"><span class="lbl">Redact</span><span class="pro-badge">PRO</span></button>
+  </div>
+  <span id="editParams" class="edit-params doc-only"></span>
   <span class="spacer"></span>
-  <input id="findInput" type="text" placeholder="Search" disabled size="10">
-  <button id="findPrev" disabled title="Previous match">↑</button>
-  <button id="findNext" disabled title="Next match">↓</button>
-  <span id="findStatus" class="muted small"></span>
-  <span class="sep"></span>
+  <div class="search doc-only">
+    <span class="search-ic" data-icon="search"></span>
+    <input id="findInput" type="text" placeholder="Search" disabled size="10">
+    <button id="findPrev" class="icon-only ghost" data-icon="chevron-up" disabled title="Previous match"></button>
+    <button id="findNext" class="icon-only ghost" data-icon="chevron-down" disabled title="Next match"></button>
+    <span id="findStatus" class="muted small"></span>
+  </div>
   <button id="renewBtn" class="renew" hidden></button>
-  <a href="tools.html" target="_blank"><button>Tools</button></a>
-  <a href="options.html" target="_blank"><button title="Settings">⚙</button></a>
+  <a href="tools.html" target="_blank"><button class="ghost" data-icon="wrench" title="Merge, split, compress, OCR and more"><span class="lbl">Tools</span></button></a>
+  <a href="options.html" target="_blank"><button class="ghost icon-only" data-icon="settings" title="Settings"></button></a>
   <button id="netlog" class="netbtn"></button>
 </header>
 <div id="redactBar" class="redact-bar" hidden>
@@ -58,12 +62,100 @@
   <div id="viewerContainer" tabindex="0">
     <div id="viewer" class="pdfViewer"></div>
   </div>
-  <section id="empty" class="empty">
-    <div id="dz" class="dropzone">
-      <h2>Open a PDF</h2>
-      <p class="dz-hint">Drop a file here or click to choose one.<br>It is opened and edited on this device only.</p>
+
+  <section id="empty" class="landing">
+    <div class="hero">
+      <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+      <div class="hero-inner">
+        <div class="hero-text">
+          <span class="pill" data-icon="shield-check">100% local. Nothing is ever uploaded.</span>
+          <h1>Edit PDFs without <span class="grad">sending them anywhere.</span></h1>
+          <p class="lead">View, sign, fill, merge, compress, OCR and redact right here in your browser. Your documents stay on this computer, even when you're offline.</p>
+          <div class="ctas">
+            <button id="ctaOpen" class="primary big" data-icon="folder-open">Open a PDF</button>
+            <button id="ctaDefault" class="glass big" data-icon="monitor-check">Make default PDF viewer</button>
+          </div>
+          <p id="defaultNote" class="hero-note"></p>
+          <ul class="trust">
+            <li data-icon="wifi-off">Works offline</li>
+            <li data-icon="cpu">Runs on your device</li>
+            <li data-icon="lock">No account, no tracking</li>
+          </ul>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 440 360" class="art">
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0314b"/><stop offset="1" stop-color="#ff7a45"/></linearGradient>
+              <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d5efc"/><stop offset="1" stop-color="#3fb6ff"/></linearGradient>
+              <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0b0d1a" flood-opacity=".35"/></filter>
+            </defs>
+            <g transform="rotate(-9 170 190)" filter="url(#sh)">
+              <rect x="70" y="50" width="200" height="260" rx="14" fill="#eef0f7"/>
+              <rect x="94" y="84" width="120" height="9" rx="4.5" fill="#c9cede"/>
+              <rect x="94" y="106" width="150" height="7" rx="3.5" fill="#d8dce8"/>
+              <rect x="94" y="122" width="138" height="7" rx="3.5" fill="#d8dce8"/>
+              <rect x="94" y="138" width="146" height="7" rx="3.5" fill="#d8dce8"/>
+            </g>
+            <g transform="rotate(5 250 190)" filter="url(#sh)">
+              <rect x="150" y="40" width="210" height="272" rx="14" fill="#fff"/>
+              <rect x="150" y="40" width="210" height="46" rx="14" fill="url(#g1)"/>
+              <rect x="150" y="70" width="210" height="16" fill="url(#g1)"/>
+              <text x="172" y="70" font-family="system-ui, sans-serif" font-weight="800" font-size="20" fill="#fff">PDF</text>
+              <rect x="174" y="106" width="150" height="8" rx="4" fill="#d5d9e6"/>
+              <rect x="170" y="124" width="128" height="16" rx="4" fill="#ffe066" opacity=".75"/>
+              <rect x="174" y="128" width="120" height="8" rx="4" fill="#c0c6d6"/>
+              <rect x="174" y="150" width="160" height="8" rx="4" fill="#d5d9e6"/>
+              <rect x="174" y="168" width="140" height="8" rx="4" fill="#d5d9e6"/>
+              <rect x="174" y="186" width="90" height="8" rx="4" fill="#111" />
+              <rect x="268" y="186" width="56" height="8" rx="4" fill="#d5d9e6"/>
+              <rect x="174" y="214" width="110" height="24" rx="6" fill="none" stroke="#b9c0d3" stroke-dasharray="4 4"/>
+              <path d="M180 266 c 10 -26 18 -26 22 -6 s 10 12 18 -10 s 12 -8 14 6 s 12 4 22 -8 s 14 2 24 0" fill="none" stroke="#2742b8" stroke-width="3.2" stroke-linecap="round"/>
+              <line x1="174" y1="282" x2="300" y2="282" stroke="#d5d9e6" stroke-width="2"/>
+            </g>
+            <g transform="translate(318 218)" filter="url(#sh)">
+              <path d="M48 0 L92 16 V52 C92 82 72 102 48 112 C24 102 4 82 4 52 V16 Z" fill="url(#g2)"/>
+              <path d="M28 56 l14 14 l26 -28" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <g transform="translate(18 236)" filter="url(#sh)">
+              <rect width="132" height="44" rx="22" fill="#fff"/>
+              <g transform="translate(14 10)" fill="none" stroke="#e0314b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><line x1="2" y1="2" x2="22" y2="22"/>
+              </g>
+              <text x="46" y="27.5" font-family="system-ui, sans-serif" font-weight="700" font-size="13.5" fill="#141824">No upload</text>
+            </g>
+            <g transform="translate(330 20)" filter="url(#sh)">
+              <rect width="96" height="40" rx="20" fill="#fff"/>
+              <circle cx="22" cy="20" r="6" fill="#12925a"/>
+              <text x="36" y="25" font-family="system-ui, sans-serif" font-weight="700" font-size="13" fill="#141824">Offline</text>
+            </g>
+          </svg>
+        </div>
+      </div>
     </div>
-    <div id="recent"></div>
+
+    <div class="landing-body">
+      <div id="dz" class="dropzone drop-strip"><span class="dz-hint" data-icon="upload">Drop a PDF here, or <u>choose a file</u>. It opens instantly, right on this device.</span></div>
+
+      <div id="recent"></div>
+
+      <h2 class="section-title">Everything you need, nothing that leaves your computer</h2>
+      <div class="features">
+        <a class="feature" data-act="open"><span class="fi" data-icon="file-text"></span><b>View &amp; search</b><span>Fast viewer with thumbnails, zoom and full-text search.</span></a>
+        <a class="feature" data-act="open"><span class="fi" data-icon="pen-tool"></span><b>Annotate &amp; sign</b><span>Highlight, write, draw and add your signature.</span></a>
+        <a class="feature" data-act="open"><span class="fi" data-icon="text-cursor-input"></span><b>Fill forms</b><span>Type into PDF forms and save them filled in.</span></a>
+        <a class="feature" href="tools.html#organize" target="_blank"><span class="fi" data-icon="files"></span><b>Merge &amp; organise</b><span>Combine files, reorder, rotate and delete pages.</span></a>
+        <a class="feature" href="tools.html#split" target="_blank"><span class="fi" data-icon="scissors"></span><b>Split</b><span>Break a PDF into pages or ranges.</span></a>
+        <a class="feature" href="tools.html#compress" target="_blank"><span class="fi" data-icon="minimize-2"></span><b>Compress</b><span>Shrink big scans and photos, keep text sharp.</span></a>
+        <a class="feature" href="tools.html#ocr" target="_blank"><span class="fi" data-icon="scan-text"></span><b>OCR</b><span>Turn scans into searchable, copyable PDFs.</span></a>
+        <a class="feature" data-act="open"><span class="fi" data-icon="eye-off"></span><b>True redaction</b><span>Remove sensitive text for real, not just cover it.</span></a>
+        <a class="feature" href="tools.html#images" target="_blank"><span class="fi" data-icon="images"></span><b>Images ⇄ PDF</b><span>Make PDFs from photos, or export pages as images.</span></a>
+      </div>
+
+      <div class="proof">
+        <span class="proof-ic" data-icon="badge-check"></span>
+        <div><b>Don't take our word for it.</b> The green indicator at the top counts every request that leaves your device. It stays at zero. The extension has no permission to reach the internet from its editor.</div>
+      </div>
+    </div>
   </section>
 </main>
 <dialog id="signDialog">
