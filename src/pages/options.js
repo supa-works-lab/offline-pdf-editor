@@ -1,6 +1,6 @@
 import { $, toast } from '../lib/ui.js';
 import { mountNetLog } from '../lib/netlog.js';
-import { getSupportStatus, acceptSupporterToken, donateUrl, verifySupporterToken, readState, clearSupporterToken, mountDonateButtons } from '../lib/supporter.js';
+import { getSupportStatus, acceptSupporterToken, donateUrl, verifySupporterToken, readState, clearSupporterToken, mountDonateButtons, DONATE } from '../lib/supporter.js';
 import { clearDrafts } from '../lib/drafts.js';
 import { setDefaultViewer } from '../lib/takeover.js';
 import { applyIcons } from '../lib/icons.js';
@@ -37,6 +37,7 @@ async function refreshSupport() {
   s.textContent = st.snoozedUntil && st.snoozedUntil > Date.now() ? `The donation card is hidden until ${new Date(st.snoozedUntil).toLocaleDateString()}.` : 'Everything is free. The donation card appears on the start screen at most once a year.';
   s.className = 'status muted';
 }
+if (!DONATE.url) { $('#donateNow').hidden = true; $('#showCard').hidden = true; } // donations not configured in this build
 $('#donateNow').onclick = () => chrome.tabs.create({ url: donateUrl(null) });
 $('#showCard').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html?supportPreview=1') });
 $('#saveToken').onclick = async () => {

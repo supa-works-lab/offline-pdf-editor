@@ -137,6 +137,7 @@ const money = (n) => { try { return new Intl.NumberFormat(undefined, { style: 'c
 /** Render the card into `host` (start screen only) when it is due. Returns true if shown. */
 export async function mountSupportCard(host, { force = false } = {}) {
   if (!host) return false;
+  if (!DONATE.url) { host.hidden = true; return false; } // donations not configured in this build
   const st = await getSupportStatus();
   if (!st.due && !force) { host.hidden = true; host.innerHTML = ''; return false; }
   host.hidden = false;
@@ -164,5 +165,8 @@ export async function mountSupportCard(host, { force = false } = {}) {
 
 /** Wire every [data-donate] button (header Donate buttons) to open the donation page in a new tab. */
 export function mountDonateButtons(root = document) {
-  for (const b of root.querySelectorAll('[data-donate]')) b.addEventListener('click', () => chrome.tabs.create({ url: donateUrl(null) }));
+  for (const b of root.querySelectorAll('[data-donate]')) {
+    if (!DONATE.url) { b.hidden = true; continue; } // donations not configured in this build
+    b.addEventListener('click', () => chrome.tabs.create({ url: donateUrl(null) }));
+  }
 }

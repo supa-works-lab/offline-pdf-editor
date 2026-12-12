@@ -1,6 +1,6 @@
 {
   "name": "offline-pdf-editor",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -8,7 +8,8 @@
     "watch": "node build.mjs --watch",
     "test": "node test/unit-contentedit.mjs && node test/unit-mupdf.mjs && node test/unit-chromepdf.mjs && node test/e2e.mjs",
     "package": "node build.mjs && cd dist && zip -qr ../offline-pdf-editor.zip .",
-    "make-token": "node scripts/make-token.mjs"
+    "make-token": "node scripts/make-token.mjs",
+    "package:store": "node scripts/package-store.mjs"
   },
   "keywords": [],
   "author": "",

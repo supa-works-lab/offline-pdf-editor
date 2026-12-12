@@ -701,7 +701,7 @@ async function enterCustom(mode) {
   $$('#toolsPanel [data-tool=edittext], #toolsPanel [data-tool=images]').forEach((b) => b.classList.toggle('on', b.dataset.tool === mode));
   editButtons.forEach((b) => b.classList.remove('active'));
   $('#modeText').innerHTML = mode === 'edittext'
-    ? '<b>Edit text.</b> Click a line of text and type. Press Enter to apply, Esc to cancel. The original text is removed from the file and your text is set in the closest standard font.'
+    ? '<b>Edit text.</b> Click a line of text and type. Press Enter to apply, Esc to cancel. The original text is removed from the file; your text reuses the document’s own font when it has the letters.'
     : '<b>Images.</b> Drag an image to move it. Select one and press Delete or the red button to remove it from the file.';
   $('#modeBar').hidden = false;
   pdfViewer._pages.forEach((pv, i) => { if (pv.div.querySelector('canvas')) buildLayer(pv, i); });
