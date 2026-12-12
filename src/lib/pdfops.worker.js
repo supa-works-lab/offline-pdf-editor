@@ -1,8 +1,61 @@
 // All page-level PDF work runs here, off the main thread, with pdf-lib (MIT).
 import { PDFDocument, PDFName, PDFRawStream, PDFNumber, PDFDict, PDFArray, degrees } from 'pdf-lib';
 import { unzlibSync } from 'fflate';
+import { PDFRef, PDFStream } from 'pdf-lib';
+import { editText, listImages, editImage } from './contentedit.js';
+
+const load = (bytes) => PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+
+/** Remove every object no longer reachable from the document root, so deleted content leaves the file. */
+function gc(doc) {
+  const ctx = doc.context;
+  const seen = new Set();
+  const stack = [ctx.trailerInfo.Root, ctx.trailerInfo.Info, ctx.trailerInfo.Encrypt].filter(Boolean);
+  while (stack.length) {
+    let v = stack.pop();
+    if (v instanceof PDFRef) { const k = v.toString(); if (seen.has(k)) continue; seen.add(k); v = ctx.lookup(v); }
+    if (v instanceof PDFStream) v = v.dict;
+    if (v instanceof PDFDict) for (const x of v.values()) stack.push(x);
+    else if (v instanceof PDFArray) for (const x of v.asArray()) stack.push(x);
+  }
+  for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref.toString())) ctx.delete(ref);
+}
+const saveClean = (doc) => { gc(doc); return doc.save({ useObjectStreams: true }); };
 
 const ops = {
+  async editText({ bytes, pageIndex, target, text }) {
+    const doc = await load(bytes);
+    await editText(doc, pageIndex, target, text);
+    return saveClean(doc);
+  },
+  async listImages({ bytes, pageIndex }) {
+    return listImages(await load(bytes), pageIndex);
+  },
+  async editImage({ bytes, pageIndex, id, action, dx, dy }) {
+    const doc = await load(bytes);
+    editImage(doc, pageIndex, id, action, dx, dy);
+    return saveClean(doc);
+  },
+  /** In-place page edits that keep forms, links and outlines. order: [{ index, rotate }] (pages left out are deleted) */
+  async reorderPages({ bytes, order }) {
+    const doc = await load(bytes);
+    const pages = doc.getPages();
+    for (let i = pages.length - 1; i >= 0; i--) doc.removePage(i);
+    for (const { index, rotate = 0 } of order) {
+      const p = pages[index];
+      if (rotate) p.setRotation(degrees((p.getRotation().angle + rotate + 360) % 360));
+      doc.addPage(p);
+    }
+    return saveClean(doc);
+  },
+  async insertPdf({ bytes, other, at }) {
+    const doc = await load(bytes);
+    const src = await load(other);
+    const copied = await doc.copyPages(src, src.getPageIndices());
+    copied.forEach((p, k) => doc.insertPage(at + k, p));
+    return saveClean(doc);
+  },
+
   async pageCount({ bytes }) {
     const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
     return doc.getPageCount();
@@ -77,7 +130,7 @@ const ops = {
     const ctx = doc.context;
     const objs = ctx.enumerateIndirectObjects();
     let done = 0, changed = 0;
-    for (const [ref, obj] of objs) {
+    for (const [ref, obj] of level === 'none' ? [] : objs) {
       done++;
       if (!(obj instanceof PDFRawStream)) continue;
       const dict = obj.dict;
@@ -93,6 +146,7 @@ const ops = {
       doc.catalog.delete(PDFName.of('Metadata'));
     }
     const saved = await doc.save({ useObjectStreams: true });
+    if (stripMetadata) return { bytes: saved, changed, improved: true };
     return { bytes: saved.byteLength < bytes.byteLength ? saved : bytes, changed, improved: saved.byteLength < bytes.byteLength };
   },
 };

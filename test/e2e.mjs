@@ -122,6 +122,7 @@ async function waitDownload(match, timeout = 60000) {
   }
   throw new Error('download timeout ' + match);
 }
+const { unzipSync } = await import('fflate');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const upload = async (page, sel, ...paths) => { const input = await page.$(`${sel} input[type=file]`); await input.uploadFile(...paths); };
 
@@ -235,6 +236,66 @@ try {
   check('redacted text removed from file', !rt.pages.join(' ').includes('SECRET') && rt.pages[0].includes('Hello page 1') && rt.pages[2].includes('Hello page 3'), JSON.stringify(rt.pages));
   check('redacted file has no leftover secret bytes', !Buffer.from(red).toString('latin1').includes('SECRET') && !(await PDFDocument.load(red)).getTitle());
 
+  // ---------- in-editor tools and content editing ----------
+  await v.bringToFront();
+  await upload(v, '#dz', files.text);
+  await v.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });
+  await v.evaluate(() => { PDFViewerApplication.pdfViewer.currentScaleValue = '1'; PDFViewerApplication.pdfViewer.currentPageNumber = 1; });
+  await sleep(600);
+  const pageTexts = () => v.evaluate(async () => { const d = PDFViewerApplication.pdfViewer.pdfDocument; const out = []; for (let i = 1; i <= d.numPages; i++) out.push((await (await d.getPage(i)).getTextContent()).items.map((t) => t.str).join(' ')); return out; });
+  const settle = () => v.waitForFunction(() => document.querySelector('#busy').hidden, { timeout: 60000 }).then(() => sleep(700));
+  await v.click('#btnEditText');
+  await v.waitForSelector('.ce-text[data-text="Nothing to hide here"]', { timeout: 8000 });
+  await v.click('.page[data-page-number="1"] .ce-text[data-text="Nothing to hide here"]');
+  await v.keyboard.type('Edited in place');
+  await v.keyboard.press('Enter');
+  await settle();
+  let pt = await pageTexts();
+  check('edit existing text in place', pt[0].includes('Edited in place') && !pt[0].includes('Nothing to hide here') && pt[0].includes('Hello page 1'), pt[0]);
+  check('edit text mode stays on after the change', !!(await v.$('.page[data-page-number="1"] .ce-text[data-text="Edited in place"]')));
+  await v.click('#modeDone');
+  await v.click('#btnTools');
+  await v.waitForSelector('#toolsPanel:not([hidden])');
+  await v.click('#tpUndo');
+  await settle();
+  pt = await pageTexts();
+  check('undo restores the original text', pt[0].includes('Nothing to hide here'));
+  await v.click('[data-tool="rotR"]'); await settle();
+  check('panel: rotate current page', (await v.evaluate(async () => (await PDFViewerApplication.pdfViewer.pdfDocument.getPage(1)).rotate)) === 90);
+  await v.evaluate(() => { PDFViewerApplication.pdfViewer.currentPageNumber = 2; }); await sleep(300);
+  await v.click('[data-tool="delPage"]'); await settle();
+  pt = await pageTexts();
+  check('panel: delete current page', pt.length === 2 && !pt.join(' ').includes('SECRET'), JSON.stringify(pt));
+  await v.click('#tpUndo'); await settle();
+  check('panel: undo page delete', (await pageTexts()).length === 3);
+  await v.click('[data-tool="split"]');
+  const sp = unzipSync(new Uint8Array(await waitDownload(/text-split\.zip$/)));
+  check('panel: split current PDF', Object.keys(sp).length === 3);
+
+  await upload(v, '#dz', files.photo);
+  await v.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });
+  await v.evaluate(() => { PDFViewerApplication.pdfViewer.currentScaleValue = '1'; });
+  await sleep(600);
+  await v.click('#btnEditImages');
+  await v.waitForSelector('.ce-img', { timeout: 8000 });
+  const ib0 = await (await v.$('.ce-img')).boundingBox();
+  await v.mouse.move(ib0.x + 40, ib0.y + 40); await v.mouse.down(); await v.mouse.move(ib0.x + 140, ib0.y + 90, { steps: 6 }); await v.mouse.up();
+  await settle();
+  await v.waitForSelector('.ce-img', { timeout: 8000 });
+  const ib1 = await (await v.$('.ce-img')).boundingBox();
+  check('move an existing image', Math.abs(ib1.x - ib0.x - 100) < 3 && Math.abs(ib1.y - ib0.y - 50) < 3, `${ib0.x},${ib0.y} -> ${ib1.x},${ib1.y}`);
+  await v.click('.ce-img'); await v.keyboard.press('Delete'); await settle();
+  const painted = await v.evaluate(async () => { const p = await PDFViewerApplication.pdfViewer.pdfDocument.getPage(1); const ol = await p.getOperatorList(); return ol.fnArray.filter((f) => f === 85).length; });
+  check('delete an existing image', painted === 0 && !(await v.$('.ce-img')) && (await pageTexts())[0].includes('Caption stays as text'));
+  await v.click('#tpUndo'); await settle();
+  await v.click('[data-tool="extractImages"]');
+  const exImg = await waitDownload(/photo-page001-image001-1800x1200\.png$/);
+  check('extract embedded images', exImg[0] === 0x89 && exImg[1] === 0x50);
+  const sizeBefore = (await v.evaluate(() => PDFViewerApplication.state.bytes.length));
+  await v.click('[data-tool="compress"]'); await settle();
+  const sizeAfter = (await v.evaluate(() => PDFViewerApplication.state.bytes.length));
+  check('panel: compress the open PDF', sizeAfter < sizeBefore * 0.5, `${sizeBefore} -> ${sizeAfter}`);
+
   // ---------- tools ----------
   const t = await newPage(extUrl('tools.html#organize'));
   await upload(t, '#orgDrop', files.text, files.form);
@@ -261,7 +322,6 @@ try {
   await t.waitForSelector('#splitOpts:not([hidden])');
   await t.click('#splitRun');
   const zip = await waitDownload(/text-split\.zip$/);
-  const { unzipSync } = await import('fflate');
   const parts = unzipSync(new Uint8Array(zip));
   check('split into one file per page (zip)', Object.keys(parts).length === 3);
   await t.click('input[value=extract]');

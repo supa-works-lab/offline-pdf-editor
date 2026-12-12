@@ -1,0 +1,22 @@
+// Edit text in a real-world PDF (Chrome's own PDF output: subset TrueType, Type0/Identity-H, TJ kerning)
+import puppeteer from 'puppeteer-core';
+import { PDFDocument } from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { editText } from '../src/lib/contentedit.js';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const p = await b.newPage();
+await p.setContent('<div style="font:16px Georgia,serif;padding:40px"><p>Invoice total: <b>$1,250.00</b> due on 1 March.</p><p style="font-family:Arial">Second paragraph stays exactly where it is.</p></div>');
+const bytes = await p.pdf({ format: 'A4' });
+await b.close();
+const items = async (by) => (await (await (await pdfjs.getDocument({ data: new Uint8Array(by), verbosity: 0 }).promise).getPage(1)).getTextContent()).items.filter((i) => i.str.trim());
+const before = await items(bytes);
+console.log(before.map((i) => [i.str, i.fontName, +i.transform[4].toFixed(1), +i.transform[5].toFixed(1)]));
+const it = before.find((i) => i.str.includes('1,250'));
+const t = it.transform, l = Math.hypot(t[0], t[1]);
+const doc = await PDFDocument.load(bytes);
+await editText(doc, 0, { x: t[4], y: t[5], ux: t[0] / l, uy: t[1] / l, width: it.width, height: it.height }, '$990.00');
+const after = await items(await doc.save());
+console.log(after.map((i) => [i.str, +i.transform[4].toFixed(1), +i.transform[5].toFixed(1)]));
+const ok = after.some((i) => i.str.includes('990.00')) && !after.some((i) => i.str.includes('1,250')) && after.some((i) => i.str.includes('Second paragraph'));
+console.log(ok ? 'PASS  edit text in a Chrome-generated PDF' : 'FAIL  edit text in a Chrome-generated PDF');
+process.exit(ok ? 0 : 1);

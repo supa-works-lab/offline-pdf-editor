@@ -46,7 +46,23 @@ import i43 from 'lucide-static/icons/badge-check.svg';
 import i44 from 'lucide-static/icons/pen-tool.svg';
 import i45 from 'lucide-static/icons/square-check-big.svg';
 import i46 from 'lucide-static/icons/monitor-check.svg';
+import x0 from 'lucide-static/icons/move.svg';
+import x1 from 'lucide-static/icons/panel-right.svg';
+import x2 from 'lucide-static/icons/undo-2.svg';
+import x3 from 'lucide-static/icons/file-minus.svg';
+import x4 from 'lucide-static/icons/file-plus.svg';
+import x5 from 'lucide-static/icons/file-output.svg';
+import x6 from 'lucide-static/icons/layout-grid.svg';
+import x7 from 'lucide-static/icons/eraser.svg';
 const ICONS = {
+  'move': x0,
+  'panel-right': x1,
+  'undo-2': x2,
+  'file-minus': x3,
+  'file-plus': x4,
+  'file-output': x5,
+  'layout-grid': x6,
+  'eraser': x7,
   'folder-open': i0,
   'download': i1,
   'panel-left': i2,

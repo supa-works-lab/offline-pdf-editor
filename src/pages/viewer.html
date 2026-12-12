@@ -31,10 +31,12 @@
   </div>
   <div id="editTools" class="group edit-tools doc-only">
     <button data-mode="0" data-icon="mouse-pointer-2" class="active" disabled title="Select and fill forms"><span class="lbl">Select</span></button>
+    <button id="btnEditText" data-custom="edittext" data-icon="text-cursor-input" disabled title="Edit the PDF's own text: click a line and type"><span class="lbl">Edit text</span></button>
+    <button id="btnEditImages" data-custom="images" data-icon="move" disabled title="Move or delete images in the PDF"><span class="lbl">Images</span></button>
     <button data-mode="9" data-icon="highlighter" disabled title="Highlight text"><span class="lbl">Highlight</span></button>
-    <button data-mode="3" data-icon="type" disabled title="Add text"><span class="lbl">Text</span></button>
+    <button data-mode="3" data-icon="type" disabled title="Add a text box"><span class="lbl">Add text</span></button>
     <button data-mode="15" data-icon="pen-line" disabled title="Draw"><span class="lbl">Draw</span></button>
-    <button data-mode="13" data-icon="image" disabled title="Insert an image"><span class="lbl">Image</span></button>
+    <button data-mode="13" data-icon="image" disabled title="Insert an image"><span class="lbl">Add image</span></button>
     <button id="btnSign" data-icon="signature" disabled title="Add a signature"><span class="lbl">Sign</span></button>
     <button id="btnRedact" data-icon="square-dashed" disabled title="Mark areas to remove permanently"><span class="lbl">Redact</span><span class="pro-badge">PRO</span></button>
   </div>
@@ -48,10 +50,13 @@
     <span id="findStatus" class="muted small"></span>
   </div>
   <button id="renewBtn" class="renew" hidden></button>
-  <a href="tools.html" target="_blank"><button class="ghost" data-icon="wrench" title="Merge, split, compress, OCR and more"><span class="lbl">Tools</span></button></a>
+  <button id="btnTools" class="doc-only" data-icon="panel-right" disabled title="Page tools, compress, OCR, export (applied to this PDF)"><span class="lbl">Tools</span></button>
+  <a href="tools.html" target="_blank" class="no-doc-only"><button class="ghost" data-icon="wrench" title="Merge, split, compress, OCR and more"><span class="lbl">Tools</span></button></a>
   <a href="options.html" target="_blank"><button class="ghost icon-only" data-icon="settings" title="Settings"></button></a>
   <button id="netlog" class="netbtn"></button>
 </header>
+<div id="modeBar" class="redact-bar" hidden><span id="modeText"></span><span class="spacer"></span><button id="modeDone" class="primary">Done</button></div>
+<div id="busy" class="busy" hidden><div class="spinner"></div><span id="busyText">Working…</span></div>
 <div id="redactBar" class="redact-bar" hidden>
   <b>Redaction mode.</b> Drag boxes over anything you want removed. Saving turns the marked pages into images with the boxes burned in, so the text underneath is gone, not hidden.
   <button id="redactClear">Clear boxes</button>
@@ -63,6 +68,38 @@
     <div id="viewer" class="pdfViewer"></div>
   </div>
 
+  <aside id="toolsPanel" class="tools-panel" hidden>
+    <div class="tp-head"><b>Tools</b><span class="muted small">for this PDF</span><span class="spacer"></span><button id="tpUndo" class="ghost" data-icon="undo-2" disabled title="Undo the last change">Undo</button><button id="tpClose" class="ghost icon-only" data-icon="x" title="Close"></button></div>
+    <div class="tp-body">
+      <h4>Pages</h4>
+      <div class="tp-grid">
+        <button data-tool="rotL" data-icon="rotate-ccw">Rotate page</button>
+        <button data-tool="rotR" data-icon="rotate-cw">Rotate page</button>
+        <button data-tool="rotAll" data-icon="rotate-cw">Rotate all</button>
+        <button data-tool="delPage" data-icon="file-minus">Delete page</button>
+        <button data-tool="organize" data-icon="layout-grid">Organise…</button>
+        <button data-tool="insert" data-icon="file-plus">Insert PDF…</button>
+      </div>
+      <div class="tp-row"><input id="tpRanges" type="text" placeholder="Pages, e.g. 1-3, 5" size="12"><button data-tool="extract" data-icon="file-output">Extract</button></div>
+      <div class="tp-row"><span>Split every</span><input id="tpSplitN" type="number" min="1" value="1" style="width:56px"><span>pages</span><button data-tool="split" data-icon="scissors">Split</button></div>
+      <h4>Edit content</h4>
+      <div class="tp-grid">
+        <button data-tool="edittext" data-icon="text-cursor-input">Edit text</button>
+        <button data-tool="images" data-icon="move">Move / delete images</button>
+        <button data-tool="redact" data-icon="square-dashed">Redact<span class="pro-badge">PRO</span></button>
+        <button data-tool="metadata" data-icon="eraser">Remove metadata</button>
+      </div>
+      <h4>Optimise</h4>
+      <div class="tp-row"><select id="tpLevel"><option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="strong">Strong</option></select><button data-tool="compress" data-icon="minimize-2">Compress<span class="pro-badge">PRO</span></button></div>
+      <div class="tp-grid"><button data-tool="ocr" data-icon="scan-text">Make searchable (OCR)<span class="pro-badge">PRO</span></button></div>
+      <h4>Export</h4>
+      <div class="tp-grid">
+        <button data-tool="extractImages" data-icon="image-down">Extract images<span class="pro-badge">PRO</span></button>
+        <button data-tool="toImages" data-icon="images">Pages as PNG<span class="pro-badge">PRO</span></button>
+      </div>
+      <a class="tp-more" href="tools.html" target="_blank">Batch and multi-file tools →</a>
+    </div>
+  </aside>
   <section id="empty" class="landing">
     <div class="hero">
       <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
@@ -140,15 +177,15 @@
 
       <h2 class="section-title">Everything you need, nothing that leaves your computer</h2>
       <div class="features">
-        <a class="feature" data-act="open"><span class="fi" data-icon="file-text"></span><b>View &amp; search</b><span>Fast viewer with thumbnails, zoom and full-text search.</span></a>
+        <a class="feature" data-act="open"><span class="fi" data-icon="text-cursor-input"></span><b>Edit text</b><span>Click any line of the PDF and retype it, right in the page.</span></a>
         <a class="feature" data-act="open"><span class="fi" data-icon="pen-tool"></span><b>Annotate &amp; sign</b><span>Highlight, write, draw and add your signature.</span></a>
-        <a class="feature" data-act="open"><span class="fi" data-icon="text-cursor-input"></span><b>Fill forms</b><span>Type into PDF forms and save them filled in.</span></a>
-        <a class="feature" href="tools.html#organize" target="_blank"><span class="fi" data-icon="files"></span><b>Merge &amp; organise</b><span>Combine files, reorder, rotate and delete pages.</span></a>
-        <a class="feature" href="tools.html#split" target="_blank"><span class="fi" data-icon="scissors"></span><b>Split</b><span>Break a PDF into pages or ranges.</span></a>
-        <a class="feature" href="tools.html#compress" target="_blank"><span class="fi" data-icon="minimize-2"></span><b>Compress</b><span>Shrink big scans and photos, keep text sharp.</span></a>
-        <a class="feature" href="tools.html#ocr" target="_blank"><span class="fi" data-icon="scan-text"></span><b>OCR</b><span>Turn scans into searchable, copyable PDFs.</span></a>
+        <a class="feature" data-act="open"><span class="fi" data-icon="square-check-big"></span><b>Fill forms</b><span>Type into PDF forms and save them filled in.</span></a>
+        <a class="feature" data-act="open-tools"><span class="fi" data-icon="files"></span><b>Merge &amp; organise</b><span>Combine files, reorder, rotate and delete pages.</span></a>
+        <a class="feature" data-act="open-tools"><span class="fi" data-icon="scissors"></span><b>Split</b><span>Break a PDF into pages or ranges.</span></a>
+        <a class="feature" data-act="open-tools"><span class="fi" data-icon="minimize-2"></span><b>Compress</b><span>Shrink big scans and photos, keep text sharp.</span></a>
+        <a class="feature" data-act="open-tools"><span class="fi" data-icon="scan-text"></span><b>OCR</b><span>Turn scans into searchable, copyable PDFs.</span></a>
         <a class="feature" data-act="open"><span class="fi" data-icon="eye-off"></span><b>True redaction</b><span>Remove sensitive text for real, not just cover it.</span></a>
-        <a class="feature" href="tools.html#images" target="_blank"><span class="fi" data-icon="images"></span><b>Images ⇄ PDF</b><span>Make PDFs from photos, or export pages as images.</span></a>
+        <a class="feature" data-act="open-tools"><span class="fi" data-icon="images"></span><b>Images</b><span>Move, delete or extract images, or export pages as pictures.</span></a>
       </div>
 
       <div class="proof">
@@ -158,6 +195,10 @@
     </div>
   </section>
 </main>
+<dialog id="orgDialog" class="org-dialog">
+  <div class="org-head"><h3>Organise pages</h3><span class="muted">Drag to reorder. Hover a page to rotate or delete it.</span><span class="spacer"></span><button id="orgCancel">Cancel</button><button id="orgApply" class="primary">Apply</button></div>
+  <div id="orgGrid" class="org-grid"></div>
+</dialog>
 <dialog id="signDialog">
   <h3>Add a signature</h3>
   <div class="tabs"><button data-tab="draw" class="active">Draw</button><button data-tab="type">Type</button><button data-tab="saved">Saved</button></div>

@@ -6,7 +6,10 @@ import { saveDraft, loadDraft, listDrafts, deleteDraft, newId } from '../lib/dra
 import { isPro, mountRenewButton, openRenewPage, markPlan } from '../lib/license.js';
 import { applyIcons, icon } from '../lib/icons.js';
 import { isDefaultViewer, setDefaultViewer } from '../lib/takeover.js';
-import { applyRedactions } from '../lib/raster.js';
+import { applyRedactions, ocrPdf, pdfToImages, extractImages } from '../lib/raster.js';
+import { runOp } from '../lib/pdfops.js';
+import { parseRanges } from '../lib/ui.js';
+import { zipSync } from 'fflate';
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 applyIcons();
@@ -33,11 +36,14 @@ const pdfViewer = new PDFViewer({
 linkService.setViewer(pdfViewer);
 window.PDFViewerApplication = { pdfViewer, eventBus }; // handy for debugging and tests
 
-const state = { pdf: null, name: 'document.pdf', draftId: null, dirty: false, redactions: new Map(), mode: ET.NONE };
+const state = window.PDFViewerApplication.state = { pdf: null, bytes: null, name: 'document.pdf', draftId: null, dirty: false, redactions: new Map(), mode: ET.NONE, history: [], custom: null, textCache: new Map() };
 
 // ---------- open ----------
-async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist = true } = {}) {
+async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist = true, keepView = null, dirty = false } = {}) {
   try {
+    exitCustom();
+    if (!keepView) state.history = [];
+    state.pendingView = keepView;
     if (state.pdf) { const old = state.pdf; state.pdf = null; pdfViewer.setDocument(null); linkService.setDocument(null); await old.loadingTask.destroy().catch(() => {}); }
     // pdf.js transfers the buffer to its worker, so keep our own copy for drafts
     const copy = bytes.slice();
@@ -51,7 +57,8 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
         pdf = await loadPdf(copy.slice(), { password: pw }).promise;
       } else throw e;
     }
-    state.pdf = pdf; state.name = name; state.redactions.clear(); state.dirty = false;
+    state.pdf = pdf; state.name = name; state.redactions.clear(); state.dirty = dirty; state.bytes = copy;
+    state.textCache = new Map();
     pdfViewer.setDocument(pdf);
     linkService.setDocument(pdf, null);
     document.title = `${name} – Offline PDF Editor`;
@@ -63,8 +70,10 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     buildThumbs(pdf);
     pdf.annotationStorage.onSetModified = () => { state.dirty = true; scheduleDraft(); };
     const fieldObjects = await pdf.getFieldObjects().catch(() => null);
-    if (fieldObjects && Object.keys(fieldObjects).length) toast('This PDF has form fields. Click a field to fill it in.');
+    if (!keepView && fieldObjects && Object.keys(fieldObjects).length) toast('This PDF has form fields. Click a field to fill it in.');
     state.draftId = draftId || newId();
+    updateUndo();
+    if (state.openToolsAfterLoad) { state.openToolsAfterLoad = false; $('#toolsPanel').hidden = false; }
     if (persist) saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {});
   } catch (e) {
     console.error(e);
@@ -108,7 +117,14 @@ async function showRecent() {
 }
 
 // ---------- navigation, zoom, search ----------
-eventBus.on('pagesinit', () => { pdfViewer.currentScaleValue = innerWidth < 900 ? 'page-width' : 'auto'; });
+eventBus.on('pagesinit', () => {
+  const v = state.pendingView;
+  state.pendingView = null;
+  if (!v) { pdfViewer.currentScaleValue = innerWidth < 900 ? 'page-width' : 'auto'; return; }
+  pdfViewer.currentScaleValue = v.scale;
+  pdfViewer.currentPageNumber = Math.min(v.page, state.pdf.numPages);
+  requestAnimationFrame(() => { container.scrollTop = v.top; container.scrollLeft = v.left; });
+});
 eventBus.on('pagechanging', ({ pageNumber }) => {
   $('#pageNum').value = pageNumber;
   $$('.thumb').forEach((t, i) => t.classList.toggle('current', i + 1 === pageNumber));
@@ -175,6 +191,7 @@ function buildThumbs(pdf) {
 const editButtons = $$('#editTools [data-mode]');
 async function setMode(mode) {
   if (state.redacting) exitRedact();
+  if (state.custom) exitCustom();
   state.mode = mode;
   editButtons.forEach((b) => b.classList.toggle('active', +b.dataset.mode === mode));
   if (pdfViewer.annotationEditorMode === mode) { renderParams(mode); return; }
@@ -306,6 +323,7 @@ async function insertImage(dataUrl, name) {
 $('#btnRedact').onclick = async () => {
   if (!(await isPro())) return proDialog('True redaction');
   if (state.redacting) return exitRedact();
+  exitCustom();
   await setMode(ET.NONE);
   state.redacting = true;
   document.body.classList.add('redacting');
@@ -442,3 +460,310 @@ $('#ctaDefault').onclick = async () => {
   renderDefaultCta();
 };
 if (window.parent === window) renderDefaultCta();
+
+
+// =====================================================================
+// In-editor tools: every change rewrites the open PDF and reloads it in place.
+// =====================================================================
+const busy = (on, text = 'Working…') => { $('#busy').hidden = !on; $('#busyText').textContent = text; };
+async function currentBytes() {
+  if (state.mode !== ET.NONE) await setMode(ET.NONE); // commit any open annotation editor
+  return state.dirty ? new Uint8Array(await state.pdf.saveDocument()) : state.bytes.slice();
+}
+/** Apply fn(bytes) -> newBytes to the open document, keep an undo step, reload at the same spot. */
+async function applyChange(label, fn, { keepMode = true } = {}) {
+  if (!state.pdf) return;
+  const mode = state.custom;
+  busy(true, label + '…');
+  try {
+    const before = await currentBytes();
+    const after = await fn(before.slice());
+    if (!after) return;
+    state.history.push({ label, bytes: before });
+    if (state.history.length > 15) state.history.shift();
+    const hist = state.history;
+    const view = { scale: pdfViewer.currentScaleValue, page: pdfViewer.currentPageNumber, top: container.scrollTop, left: container.scrollLeft };
+    await openBytes(after, state.name, { draftId: state.draftId, persist: false, keepView: view, dirty: true });
+    state.history = hist;
+    updateUndo();
+    saveDraft(state.draftId, after, { name: state.name, edited: true }).catch(() => {});
+    if (keepMode && mode) enterCustom(mode);
+    return after;
+  } catch (e) {
+    console.error(e);
+    toast(e.message || String(e), 'error', 6000);
+  } finally { busy(false); }
+}
+function updateUndo() {
+  const last = state.history[state.history.length - 1];
+  $('#tpUndo').disabled = !last;
+  $('#tpUndo').title = last ? `Undo: ${last.label}` : 'Nothing to undo';
+}
+$('#tpUndo').onclick = async () => {
+  const last = state.history.pop();
+  if (!last) return;
+  const hist = state.history, mode = state.custom;
+  const view = { scale: pdfViewer.currentScaleValue, page: pdfViewer.currentPageNumber, top: container.scrollTop, left: container.scrollLeft };
+  await openBytes(last.bytes, state.name, { draftId: state.draftId, persist: false, keepView: view, dirty: true });
+  state.history = hist;
+  updateUndo();
+  if (mode) enterCustom(mode);
+  toast('Undone: ' + last.label);
+};
+$('#btnTools').onclick = () => { $('#toolsPanel').hidden = !$('#toolsPanel').hidden; $('#btnTools').classList.toggle('on', !$('#toolsPanel').hidden); };
+$('#tpClose').onclick = () => { $('#toolsPanel').hidden = true; $('#btnTools').classList.remove('on'); };
+$$('.feature[data-act=open-tools]').forEach((f) => f.addEventListener('click', () => { state.openToolsAfterLoad = true; fileInput.click(); }));
+
+async function needPro(feature) { if (await isPro()) return true; proDialog(feature); return false; }
+const cur = () => pdfViewer.currentPageNumber - 1;
+const allPages = () => [...Array(state.pdf.numPages).keys()].map((index) => ({ index }));
+const zipFiles = (files) => zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: /\.(png|jpe?g)$/i.test(f.name) ? 0 : 6 }]])));
+
+const TOOLS = {
+  rotL: () => applyChange('Rotate page', (b) => runOp('reorderPages', { bytes: b, order: allPages().map((p) => ({ ...p, rotate: p.index === cur() ? -90 : 0 })) })),
+  rotR: () => applyChange('Rotate page', (b) => runOp('reorderPages', { bytes: b, order: allPages().map((p) => ({ ...p, rotate: p.index === cur() ? 90 : 0 })) })),
+  rotAll: () => applyChange('Rotate all pages', (b) => runOp('reorderPages', { bytes: b, order: allPages().map((p) => ({ ...p, rotate: 90 })) })),
+  delPage: () => {
+    if (state.pdf.numPages < 2) return toast('A PDF needs at least one page.', 'error');
+    const n = cur();
+    return applyChange(`Delete page ${n + 1}`, (b) => runOp('reorderPages', { bytes: b, order: allPages().filter((p) => p.index !== n) }));
+  },
+  organize: () => openOrganize(),
+  insert: () => {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: '.pdf,application/pdf' });
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      const other = new Uint8Array(await f.arrayBuffer());
+      const at = cur() + 1;
+      applyChange(`Insert ${f.name}`, (b) => runOp('insertPdf', { bytes: b, other, at }));
+    };
+    inp.click();
+  },
+  extract: async () => {
+    try {
+      const idx = parseRanges($('#tpRanges').value || String(cur() + 1), state.pdf.numPages);
+      busy(true, 'Extracting pages…');
+      const [out] = await runOp('split', { bytes: await currentBytes(), groups: [idx] });
+      downloadBlob(out, baseName(state.name) + '-pages.pdf');
+    } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
+  },
+  split: async () => {
+    const k = Math.max(1, +$('#tpSplitN').value || 1), n = state.pdf.numPages, groups = [];
+    for (let i = 0; i < n; i += k) groups.push([...Array(Math.min(k, n - i)).keys()].map((j) => i + j));
+    busy(true, 'Splitting…');
+    try {
+      const outs = await runOp('split', { bytes: await currentBytes(), groups });
+      const b = baseName(state.name);
+      if (outs.length === 1) downloadBlob(outs[0], `${b}-part001.pdf`);
+      else downloadBlob(zipFiles(outs.map((bytes, i) => ({ name: `${b}-part${String(i + 1).padStart(3, '0')}.pdf`, bytes }))), `${b}-split.zip`, 'application/zip');
+      toast(`Split into ${outs.length} files`, 'ok');
+    } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
+  },
+  edittext: () => toggleCustom('edittext'),
+  images: () => toggleCustom('images'),
+  redact: () => $('#btnRedact').click(),
+  metadata: () => applyChange('Remove metadata', async (b) => (await runOp('compress', { bytes: b, level: 'none', stripMetadata: true })).bytes),
+  compress: async () => {
+    if (!(await needPro('Compression'))) return;
+    const before = (await currentBytes()).byteLength;
+    const out = await applyChange('Compress', async (b) => { const r = await runOp('compress', { bytes: b, level: $('#tpLevel').value }); if (!r.improved) { toast('This file is already well optimised.'); return null; } return r.bytes; });
+    if (out) toast(`Compressed: ${fmtBytes(before)} → ${fmtBytes(out.byteLength)}`, 'ok', 5000);
+  },
+  ocr: async () => {
+    if (!(await needPro('OCR'))) return;
+    let words = 0;
+    await applyChange('OCR', async (b) => { const r = await ocrPdf(b, { skipPagesWithText: true }, (f, l) => busy(true, 'OCR: ' + l)); words = r.words; if (!r.pagesProcessed) { toast('Every page already has text.'); return null; } return r.bytes; });
+    if (words) toast(`Recognised ${words} words. The text is now searchable.`, 'ok');
+  },
+  extractImages: async () => {
+    if (!(await needPro('Image extraction'))) return;
+    busy(true, 'Extracting images…');
+    try {
+      const imgs = await extractImages(await currentBytes(), {}, (f, l) => busy(true, 'Extracting images: ' + l));
+      if (!imgs.length) return toast('This PDF has no embedded images.');
+      const b = baseName(state.name);
+      if (imgs.length === 1) downloadBlob(imgs[0].bytes, `${b}-${imgs[0].name}`, 'image/png');
+      else downloadBlob(zipFiles(imgs), `${b}-images.zip`, 'application/zip');
+      toast(`Extracted ${imgs.length} image${imgs.length > 1 ? 's' : ''}`, 'ok');
+    } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
+  },
+  toImages: async () => {
+    if (!(await needPro('PDF to images'))) return;
+    busy(true, 'Rendering pages…');
+    try {
+      const files = await pdfToImages(await currentBytes(), { dpi: 150, baseName: baseName(state.name) }, (f, l) => busy(true, 'Rendering: ' + l));
+      if (files.length === 1) downloadBlob(files[0].bytes, files[0].name, 'image/png');
+      else downloadBlob(zipFiles(files), baseName(state.name) + '-pages.zip', 'application/zip');
+    } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
+  },
+};
+$$('#toolsPanel [data-tool]').forEach((b) => b.addEventListener('click', () => TOOLS[b.dataset.tool]()));
+
+// ---------- organise dialog ----------
+let org = [];
+async function openOrganize() {
+  const dlg = $('#orgDialog'), grid = $('#orgGrid');
+  org = allPages().map((p) => ({ ...p, rotate: 0 }));
+  const draw = () => {
+    grid.innerHTML = '';
+    org.forEach((p, i) => {
+      const c = document.createElement('div');
+      c.className = 'org-card'; c.draggable = true; c.dataset.i = i;
+      c.innerHTML = `<div class="acts"><button data-a="l" title="Rotate left">${icon('rotate-ccw')}</button><button data-a="r" title="Rotate right">${icon('rotate-cw')}</button><button data-a="d" title="Delete">${icon('trash-2')}</button></div><div class="tw"></div><div class="n">Page ${p.index + 1}</div>`;
+      grid.append(c);
+      renderPage(state.pdf, p.index + 1, 0.3).then(({ canvas }) => { canvas.style.transform = `rotate(${p.rotate}deg)`; c.querySelector('.tw').append(canvas); });
+    });
+  };
+  grid.onclick = (e) => {
+    const c = e.target.closest('.org-card'), a = e.target.closest('[data-a]')?.dataset.a;
+    if (!c || !a) return;
+    const p = org[+c.dataset.i];
+    if (a === 'd') { if (org.length > 1) org.splice(+c.dataset.i, 1); return draw(); }
+    p.rotate = (p.rotate + (a === 'l' ? -90 : 90) + 360) % 360;
+    c.querySelector('canvas').style.transform = `rotate(${p.rotate}deg)`;
+  };
+  let from = null;
+  grid.ondragstart = (e) => { from = +e.target.closest('.org-card').dataset.i; e.target.classList.add('dragging'); };
+  grid.ondragover = (e) => { e.preventDefault(); $$('.org-card.drop-before').forEach((x) => x.classList.remove('drop-before')); e.target.closest('.org-card')?.classList.add('drop-before'); };
+  grid.ondrop = (e) => {
+    e.preventDefault();
+    const c = e.target.closest('.org-card');
+    let to = c ? +c.dataset.i : org.length;
+    const [m] = org.splice(from, 1);
+    if (to > from) to--;
+    org.splice(to, 0, m);
+    draw();
+  };
+  draw();
+  $('#orgCancel').onclick = () => dlg.close();
+  $('#orgApply').onclick = () => { dlg.close(); const order = org.map(({ index, rotate }) => ({ index, rotate })); applyChange('Organise pages', (b) => runOp('reorderPages', { bytes: b, order })); };
+  dlg.showModal();
+}
+
+// ---------- custom edit modes: edit existing text, move/delete images ----------
+function toggleCustom(mode) { if (state.custom === mode) exitCustom(); else enterCustom(mode); }
+async function enterCustom(mode) {
+  if (!state.pdf) return;
+  if (state.redacting) exitRedact();
+  if (state.mode !== ET.NONE) await setMode(ET.NONE);
+  exitCustom();
+  state.custom = mode;
+  document.body.classList.add('mode-' + mode);
+  $$('[data-custom]').forEach((b) => b.classList.toggle('active', b.dataset.custom === mode));
+  $$('#toolsPanel [data-tool=edittext], #toolsPanel [data-tool=images]').forEach((b) => b.classList.toggle('on', b.dataset.tool === mode));
+  editButtons.forEach((b) => b.classList.remove('active'));
+  $('#modeText').innerHTML = mode === 'edittext'
+    ? '<b>Edit text.</b> Click a line of text and type. Press Enter to apply, Esc to cancel. The original text is removed from the file and your text is set in the closest standard font.'
+    : '<b>Images.</b> Drag an image to move it. Select one and press Delete or the red button to remove it from the file.';
+  $('#modeBar').hidden = false;
+  pdfViewer._pages.forEach((pv, i) => { if (pv.div.querySelector('canvas')) buildLayer(pv, i); });
+}
+function exitCustom() {
+  if (!state.custom) return;
+  document.body.classList.remove('mode-' + state.custom);
+  state.custom = null;
+  $$('[data-custom]').forEach((b) => b.classList.remove('active'));
+  $$('#toolsPanel .on').forEach((b) => b.classList.remove('on'));
+  $('#modeBar').hidden = true;
+  $$('.ce-layer').forEach((l) => l.remove());
+  if (state.mode === ET.NONE) editButtons[0].classList.add('active');
+}
+$('#modeDone').onclick = exitCustom;
+$$('[data-custom]').forEach((b) => b.addEventListener('click', () => toggleCustom(b.dataset.custom)));
+eventBus.on('pagerendered', ({ pageNumber, source }) => { if (state.custom) buildLayer(source, pageNumber - 1); });
+
+async function buildLayer(pv, index) {
+  const mode = state.custom;
+  let layer = pv.div.querySelector(':scope > .ce-layer');
+  if (layer && layer.dataset.mode === mode && layer.dataset.scale === String(pv.viewport.scale) && layer.dataset.rot === String(pv.viewport.rotation)) return;
+  layer?.remove();
+  layer = document.createElement('div');
+  layer.className = 'ce-layer';
+  Object.assign(layer.dataset, { mode, scale: pv.viewport.scale, rot: pv.viewport.rotation });
+  pv.div.append(layer);
+  const vp = pv.viewport;
+  const rect = (pts) => { const v = pts.map(([x, y]) => vp.convertToViewportPoint(x, y)); const xs = v.map((p) => p[0]), ys = v.map((p) => p[1]); return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }; };
+  const place = (el, r) => Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+
+  if (mode === 'edittext') {
+    if (!state.textCache.has(index)) state.textCache.set(index, (await (await state.pdf.getPage(index + 1)).getTextContent()).items);
+    for (const it of state.textCache.get(index)) {
+      if (!it.str?.trim()) continue;
+      const t = it.transform, len = Math.hypot(t[0], t[1]);
+      if (!len) continue;
+      const ux = t[0] / len, uy = t[1] / len;
+      const h = it.height || Math.hypot(t[2], t[3]);
+      const box = document.createElement('div');
+      box.className = 'ce-text';
+      box.dataset.text = it.str;
+      box.title = 'Click to edit this text';
+      const r = rect([[t[4], t[5] - h * 0.22], [t[4] + ux * it.width, t[5] + uy * it.width - h * 0.22], [t[4] - uy * h, t[5] + ux * h]]);
+      place(box, r);
+      box.addEventListener('click', () => startTextEdit(box, it, index, { x: t[4], y: t[5], ux, uy, width: it.width, height: h }, r));
+      layer.append(box);
+    }
+  } else if (mode === 'images') {
+    let list = [];
+    try { list = await runOp('listImages', { bytes: state.bytes, pageIndex: index }); } catch (e) { console.warn(e); }
+    for (const im of list) {
+      const box = document.createElement('div');
+      box.className = 'ce-img';
+      box.tabIndex = 0;
+      box.title = 'Drag to move. Select and press Delete to remove.';
+      place(box, rect(im.corners));
+      box.innerHTML = `<button class="ce-del" title="Delete image">${icon('trash-2')}</button>`;
+      const del = () => applyChange('Delete image', (b) => runOp('editImage', { bytes: b, pageIndex: index, id: im.id, action: 'delete' }));
+      box.querySelector('.ce-del').addEventListener('pointerdown', (e) => e.stopPropagation());
+      box.querySelector('.ce-del').addEventListener('click', (e) => { e.stopPropagation(); del(); });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); } });
+      let start = null, origin = null;
+      box.addEventListener('pointerdown', (e) => {
+        $$('.ce-img.sel').forEach((x) => x !== box && x.classList.remove('sel'));
+        box.classList.add('sel'); box.focus();
+        start = [e.clientX, e.clientY]; origin = [box.offsetLeft, box.offsetTop];
+        box.setPointerCapture(e.pointerId);
+      });
+      box.addEventListener('pointermove', (e) => { if (!start) return; box.style.left = origin[0] + e.clientX - start[0] + 'px'; box.style.top = origin[1] + e.clientY - start[1] + 'px'; });
+      box.addEventListener('pointerup', (e) => {
+        if (!start) return;
+        const ddx = e.clientX - start[0], ddy = e.clientY - start[1];
+        start = null;
+        if (Math.hypot(ddx, ddy) < 3) return;
+        const [ax, ay] = vp.convertToPdfPoint(origin[0], origin[1]);
+        const [bx, by] = vp.convertToPdfPoint(origin[0] + ddx, origin[1] + ddy);
+        applyChange('Move image', (b) => runOp('editImage', { bytes: b, pageIndex: index, id: im.id, action: 'move', dx: bx - ax, dy: by - ay }));
+      });
+      layer.append(box);
+    }
+    if (!list.length) layer.title = 'No movable images on this page';
+  }
+}
+
+function startTextEdit(box, item, pageIndex, target, r) {
+  if (box.classList.contains('editing')) return;
+  $$('.ce-text.editing').forEach((x) => x.blur());
+  box.classList.add('editing');
+  box.contentEditable = 'plaintext-only';
+  box.textContent = item.str;
+  box.style.fontSize = Math.max(8, r.height * 0.78) + 'px';
+  box.style.fontFamily = /serif/i.test(item.fontName) && !/sans/i.test(item.fontName) ? 'Times New Roman, serif' : 'Helvetica, Arial, sans-serif';
+  box.style.width = 'auto';
+  box.focus();
+  const sel = getSelection(); sel.selectAllChildren(box);
+  let done = false;
+  const finish = (commit) => {
+    if (done) return; done = true;
+    const text = box.textContent;
+    box.contentEditable = 'false';
+    box.classList.remove('editing');
+    box.textContent = '';
+    box.style.width = r.width + 'px';
+    if (commit && text !== item.str) applyChange('Edit text', (b) => runOp('editText', { bytes: b, pageIndex, target, text }));
+  };
+  box.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  };
+  box.onblur = () => finish(true);
+}

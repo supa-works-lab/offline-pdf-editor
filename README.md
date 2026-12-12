@@ -9,11 +9,15 @@ A Chrome extension (Manifest V3) that views, annotates, fills, signs, merges, sp
 | Start screen with local-mode pitch, Open and Make-default buttons | Free | – |
 | Viewer: open files, search, zoom, rotate, thumbnails, recent files | Free | pdf.js (Apache-2.0) |
 | Open PDF links in Offline PDF Editor instead of Chrome's viewer (opt-in) | Free | content script + pdf.js |
+| **Edit the PDF's own text in place**: click a line, retype it | Free | own content-stream engine + pdf-lib |
+| **Move or delete existing images** (deleted image data leaves the file) | Free | own content-stream engine + pdf-lib |
+| Tools panel in the editor, applied to the open PDF with undo: rotate, delete, organise, insert, extract, split, remove metadata | Free | pdf-lib in a Web Worker |
 | Highlight, text, freehand drawing, images, drawn or typed signatures | Free | pdf.js annotation editor |
 | Fill and save AcroForm forms | Free | pdf.js |
 | Merge, reorder, rotate, delete pages; split; images to PDF | Free (5 files / 50 pages / 20 images per job) | pdf-lib (MIT) in a Web Worker |
 | Compress (recompresses images, keeps text as text) | Pro | pdf-lib + OffscreenCanvas in a Web Worker |
 | PDF to PNG/JPG/WebP | Pro | pdf.js |
+| Extract embedded images (PNG, any colour space or filter) | Pro | pdf.js |
 | OCR to searchable PDF (English, best effort) | Pro | Tesseract.js (Apache-2.0) |
 | True redaction (marked pages are flattened; underlying text is removed) | Pro | pdf.js + pdf-lib |
 | Batch: compress, OCR, PDF to images or merge many files to a ZIP | Pro | all of the above |
@@ -76,11 +80,16 @@ src/lib/license.js         offline licence check and free caps
 src/lib/netlog.js          in-app network log
 examples/licence-site/     example renewal page, key issuing, Paddle webhook
 scripts/                   key issuing (issue-license.mjs), CLI, icons
-test/e2e.mjs               41 end-to-end checks
+src/lib/contentedit.js     content-stream tokenizer/interpreter for text and image editing
+test/unit-*.mjs            unit tests for text/image editing (incl. a Chrome-generated PDF)
+test/e2e.mjs               52 end-to-end checks
 test/screens.mjs           screenshots of the start screen, viewer and tools
 ```
 
 ## Known limits (MVP)
+
+- **Text editing** replaces the selected run of text (as pdf.js groups it, usually a line or a phrase). The original glyphs are removed from the content stream (spacing of the rest of the line is preserved) and the new text is drawn at the same baseline, size, colour and angle in the closest of the 14 standard PDF fonts (Helvetica, Times or Courier, bold/italic matched from the font name). So the font can differ from the original, characters are limited to Western European (WinAnsi), and the rest of the line does not reflow if the new text is longer or shorter. Text inside Form XObjects and Type0 fonts with non-Identity CMaps cannot be edited yet; the editor says so.
+- **Image editing** moves or deletes image placements drawn directly in the page; images inside Form XObjects are not reachable yet. No resize handles yet.
 
 - Redaction flattens the whole marked page to an image (200 dpi). Text elsewhere on that page stops being selectable; run OCR afterwards if needed. Form fields are not carried into a redacted copy.
 - Compression recompresses RGB and greyscale images. CMYK, indexed and masked images are left as they are.

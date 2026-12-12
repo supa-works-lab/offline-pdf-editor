@@ -1,6 +1,6 @@
 // Operations that need page rendering (pdf.js): PDF to images, OCR, true redaction.
 import { PDFDocument, PDFName, StandardFonts, pushGraphicsState, popGraphicsState, beginText, endText, setFontAndSize, setTextRenderingMode, TextRenderingMode, setTextMatrix, setCharacterSpacing, showText, PDFOperator, PDFNumber } from 'pdf-lib';
-import { loadPdf, renderPage, canvasToBlob } from './pdfjs.js';
+import { pdfjsLib, loadPdf, renderPage, canvasToBlob } from './pdfjs.js';
 
 /** Render pages to images. Returns [{ name, bytes }] */
 export async function pdfToImages(bytes, { dpi = 150, format = 'image/png', quality = 0.9, pages, baseName = 'page' }, onProgress) {
@@ -128,4 +128,53 @@ export async function applyRedactions(bytes, redactions, { dpi = 200 } = {}, onP
   copied.forEach((p) => clean.addPage(p));
   clean.setProducer('Offline PDF Editor'); clean.setCreator('Offline PDF Editor');
   return clean.save({ useObjectStreams: true });
+}
+
+/**
+ * Extract every embedded image (decoded by pdf.js, so any colour space or filter works).
+ * Returns [{ name, bytes }] as PNG files, de-duplicated across pages.
+ */
+export async function extractImages(bytes, { minSize = 16 } = {}, onProgress) {
+  const pdf = await loadPdf(bytes.slice()).promise;
+  const { OPS, ImageKind } = pdfjsLib;
+  const seen = new Set();
+  const out = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const ops = await page.getOperatorList();
+    for (let k = 0; k < ops.fnArray.length; k++) {
+      const fn = ops.fnArray[k];
+      let img;
+      if (fn === OPS.paintImageXObject || fn === OPS.paintImageXObjectRepeat) {
+        const id = ops.argsArray[k][0];
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const objs = id.startsWith('g_') ? page.commonObjs : page.objs;
+        img = await new Promise((r) => { try { objs.get(id, r); } catch { r(null); } });
+      } else if (fn === OPS.paintInlineImageXObject) img = ops.argsArray[k][0];
+      else continue;
+      if (!img || img.width < minSize || img.height < minSize) continue;
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d');
+      if (img.bitmap) g.drawImage(img.bitmap, 0, 0);
+      else if (img.data) {
+        const id = g.createImageData(img.width, img.height), d = id.data, s = img.data;
+        if (img.kind === ImageKind.RGBA_32BPP) d.set(s.subarray(0, d.length));
+        else if (img.kind === ImageKind.RGB_24BPP) for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { d[i] = s[j]; d[i + 1] = s[j + 1]; d[i + 2] = s[j + 2]; d[i + 3] = 255; }
+        else if (img.kind === ImageKind.GRAYSCALE_1BPP) {
+          const rowBytes = (img.width + 7) >> 3;
+          for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) { const v = (s[y * rowBytes + (x >> 3)] >> (7 - (x & 7))) & 1 ? 255 : 0; const o = (y * img.width + x) * 4; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255; }
+        } else continue;
+        g.putImageData(id, 0, 0);
+      } else continue;
+      const blob = await canvasToBlob(c, 'image/png');
+      out.push({ name: `page${String(p).padStart(3, '0')}-image${String(out.length + 1).padStart(3, '0')}-${img.width}x${img.height}.png`, bytes: new Uint8Array(await blob.arrayBuffer()) });
+      c.width = c.height = 0;
+    }
+    page.cleanup();
+    onProgress?.(p / pdf.numPages, `Page ${p} of ${pdf.numPages}`);
+  }
+  await pdf.loadingTask.destroy();
+  return out;
 }
