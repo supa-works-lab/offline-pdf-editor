@@ -1,6 +1,6 @@
 import { $, toast } from '../lib/ui.js';
 import { mountNetLog } from '../lib/netlog.js';
-import { verifyLicense, getLicense } from '../lib/license.js';
+import { verifyLicense, getLicense, mountRenewButton } from '../lib/license.js';
 import { clearDrafts } from '../lib/drafts.js';
 
 mountNetLog($('#netlog'));
@@ -36,8 +36,9 @@ async function refreshLicense() {
   const l = await getLicense();
   const s = $('#licenseStatus');
   if (!licenseKey) { s.textContent = 'Free plan.'; s.className = 'status muted'; return; }
-  s.textContent = l.valid ? `Active: ${l.payload.plan.toUpperCase()} licence for ${l.payload.name}${l.payload.exp ? ', valid until ' + new Date(l.payload.exp).toLocaleDateString() : ''}.` : `Not valid: ${l.reason}`;
-  s.className = 'status ' + (l.valid ? 'ok' : 'bad');
+  const until = l.payload?.exp ? new Date(l.payload.exp).toLocaleDateString() : null;
+  s.textContent = l.valid ? `Active: ${l.payload.plan.toUpperCase()} licence for ${l.payload.name}${until ? `, valid until ${until} (${l.daysLeft} days)` : ''}.` : l.state === 'expired' ? `Expired on ${until}. Renew to keep Pro.` : `Not valid: ${l.reason}`;
+  s.className = 'status ' + (l.state === 'active' ? 'ok' : l.state === 'expiring' ? '' : 'bad');
 }
 $('#saveKey').onclick = async () => {
   const key = $('#licenseKey').value.trim();
@@ -49,6 +50,8 @@ $('#saveKey').onclick = async () => {
 };
 $('#removeKey').onclick = async () => { await chrome.storage.local.remove('licenseKey'); refreshLicense(); };
 refreshLicense();
+mountRenewButton($('#renewBtn'), { always: true });
+chrome.storage.onChanged.addListener((c) => { if (c.licenseKey) refreshLicense(); });
 
 // --- storage
 $('#clearDrafts').onclick = async () => { await clearDrafts(); $('#storageStatus').textContent = 'Recent files and drafts deleted.'; };

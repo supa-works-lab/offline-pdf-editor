@@ -3,11 +3,13 @@ import { EventBus, PDFViewer, PDFLinkService, PDFFindController } from 'pdfjs-di
 import { $, $$, toast, downloadBlob, baseName, dropZone, fmtBytes } from '../lib/ui.js';
 import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { saveDraft, loadDraft, listDrafts, deleteDraft, newId } from '../lib/drafts.js';
-import { isPro } from '../lib/license.js';
+import { isPro, mountRenewButton, openRenewPage } from '../lib/license.js';
 import { applyRedactions } from '../lib/raster.js';
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 mountNetLog($('#netlog'));
+mountRenewButton($('#renewBtn'));
+chrome.storage.onChanged.addListener((c) => { if (c.licenseKey?.newValue && c.licenseKey.oldValue) toast('Licence renewed. Thank you!', 'ok'); });
 
 // ---------- viewer setup ----------
 const container = $('#viewerContainer');
@@ -360,7 +362,8 @@ function drawRedactions(layer, index) {
 
 function proDialog(feature) {
   const d = document.createElement('dialog');
-  d.innerHTML = `<h3>${feature} is a Pro feature</h3><p>Pro is a one-time licence. Your key is checked on this device; nothing is sent anywhere.</p><form method="dialog" style="display:flex;gap:8px;justify-content:flex-end"><button>Not now</button><a href="options.html#licence" target="_blank"><button type="button" class="primary">Enter licence key</button></a></form>`;
+  d.innerHTML = `<h3>${feature} is a Pro feature</h3><p>Your licence key is checked on this device; nothing is sent anywhere.</p><form method="dialog" style="display:flex;gap:8px;justify-content:flex-end"><button>Not now</button><a href="options.html#licence" target="_blank"><button type="button">Enter key</button></a><button type="button" class="primary" data-renew>Get Pro</button></form>`;
+  d.querySelector('[data-renew]').onclick = () => { openRenewPage('upgrade'); d.close(); };
   document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
 }
 

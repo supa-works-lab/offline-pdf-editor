@@ -2,14 +2,20 @@ import { loadPdf, renderPage } from '../lib/pdfjs.js';
 import { $, $$, toast, downloadBlob, baseName, dropZone, fmtBytes, progress, parseRanges } from '../lib/ui.js';
 import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { runOp } from '../lib/pdfops.js';
-import { isPro, FREE_CAPS } from '../lib/license.js';
+import { isPro, getLicense, mountRenewButton, openRenewPage, FREE_CAPS } from '../lib/license.js';
 import { pdfToImages, ocrPdf } from '../lib/raster.js';
 import { zipSync } from 'fflate';
 
 mountNetLog($('#netlog'));
 let PRO = false;
-isPro().then((p) => { PRO = p; $('#plan').textContent = p ? 'Pro licence active' : `Free plan: up to ${FREE_CAPS.maxFiles} files and ${FREE_CAPS.maxPages} pages per job`; });
-chrome.storage.onChanged.addListener((c) => { if (c.licenseKey) isPro().then((p) => (PRO = p)); });
+async function refreshPlan() {
+  const l = await getLicense();
+  PRO = l.pro;
+  $('#plan').textContent = l.pro ? `Pro licence active${l.daysLeft != null ? `, renews in ${l.daysLeft} days` : ''}` : l.state === 'expired' ? 'Pro licence expired, free plan limits apply' : `Free plan: up to ${FREE_CAPS.maxFiles} files and ${FREE_CAPS.maxPages} pages per job`;
+}
+refreshPlan();
+mountRenewButton($('#renewBtn'));
+chrome.storage.onChanged.addListener((c) => { if (c.licenseKey) refreshPlan(); });
 
 // ---------- routing ----------
 function route() {
@@ -22,7 +28,8 @@ route();
 
 function proDialog(feature) {
   const d = document.createElement('dialog');
-  d.innerHTML = `<h3>${feature} is a Pro feature</h3><p>Pro is a one-time licence that unlocks compression, OCR, PDF to images, batch mode and redaction, and removes the caps. Your key is checked on this device; nothing is sent anywhere.</p><form method="dialog" style="display:flex;gap:8px;justify-content:flex-end"><button>Not now</button><a href="options.html#licence" target="_blank"><button type="button" class="primary">Enter licence key</button></a></form>`;
+  d.innerHTML = `<h3>${feature} is a Pro feature</h3><p>Pro unlocks compression, OCR, PDF to images, batch mode and redaction, and removes the caps. Your key is checked on this device; nothing is sent anywhere.</p><form method="dialog" style="display:flex;gap:8px;justify-content:flex-end"><button>Not now</button><a href="options.html#licence" target="_blank"><button type="button">Enter key</button></a><button type="button" class="primary" data-renew>Get Pro</button></form>`;
+  d.querySelector('[data-renew]').onclick = () => { openRenewPage('upgrade'); d.close(); };
   document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
 }
 async function requirePro(feature) { if (PRO || (PRO = await isPro())) return true; proDialog(feature); return false; }

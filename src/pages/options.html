@@ -34,8 +34,9 @@
   <section id="licence">
     <h2>Licence</h2>
     <p class="muted">Pro unlocks compression, PDF to images, OCR, true redaction, batch mode and removes the page and file caps. Your key is verified on this device with a built-in public key; it is never sent anywhere.</p>
+    <p class="muted">Subscription keys carry an end date. Before it, a Renew button appears; it opens the licence website in a new tab, and once you have renewed there, that page hands the new key straight to the extension. The extension itself never contacts the website.</p>
     <textarea id="licenseKey" placeholder="Paste your licence key"></textarea>
-    <div style="display:flex;gap:8px;margin-top:8px"><button id="saveKey" class="primary">Activate</button><button id="removeKey">Remove</button></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="saveKey" class="primary">Activate</button><button id="removeKey">Remove</button><span class="spacer"></span><button id="renewBtn" class="renew"></button></div>
     <div id="licenseStatus" class="status"></div>
   </section>
   <section>

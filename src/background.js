@@ -1,3 +1,5 @@
+import { acceptIncomingKey, LICENCE_ORIGIN } from './lib/license.js';
+
 // Service worker: opens the viewer, and (only if the user opts in) registers the PDF takeover script.
 const TAKEOVER_ID = 'localpdf-takeover';
 
@@ -33,4 +35,17 @@ async function doSync() {
 
 chrome.runtime.onMessage.addListener((msg, _s, reply) => {
   if (msg?.type === 'syncTakeover') { syncTakeover().then(() => reply(true)); return true; }
+});
+
+// Licence handoff from the licence website (manifest: externally_connectable, limited to that one origin).
+// The website pushes a key to us; we never call out. The key is accepted only if its Ed25519
+// signature verifies offline, it is unexpired, and it does not shorten the current licence.
+chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
+  if (sender.origin !== LICENCE_ORIGIN) { reply({ ok: false, error: 'Origin not allowed' }); return; }
+  if (msg?.type === 'localpdf:hello') { reply({ ok: true, version: chrome.runtime.getManifest().version }); return; }
+  if (msg?.type === 'localpdf:licence' && typeof msg.key === 'string' && msg.key.length < 4096) {
+    acceptIncomingKey(msg.key).then(reply, (e) => reply({ ok: false, error: e.message }));
+    return true;
+  }
+  reply({ ok: false, error: 'Unknown message' });
 });

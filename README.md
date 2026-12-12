@@ -16,7 +16,7 @@ A Chrome extension (Manifest V3) that views, annotates, fills, signs, merges, sp
 | OCR to searchable PDF (English, best effort) | Pro | Tesseract.js (Apache-2.0) |
 | True redaction (marked pages are flattened; underlying text is removed) | Pro | pdf.js + pdf-lib |
 | Batch: compress, OCR, PDF to images or merge many files to a ZIP | Pro | all of the above |
-| Offline licence keys (Ed25519) | – | WebCrypto |
+| Offline licence keys (Ed25519), subscription expiry with one-click renewal | – | WebCrypto |
 
 Drafts and recent files live in the Origin Private File System; saved signatures in `chrome.storage.local`. Neither syncs.
 
@@ -33,13 +33,28 @@ Load `dist/` with **chrome://extensions → Developer mode → Load unpacked**.
 
 ## Licences (Pro)
 
-Keys are `base64url(JSON payload).base64url(Ed25519 signature)`, verified offline against the public key in `src/lib/license.js`.
+Keys are `base64url(JSON payload).base64url(Ed25519 signature)`, verified offline against the public key in `src/lib/license.js`. Subscription keys carry `exp` (default 35 days); perpetual keys have none.
+
+**Renewal flow.** From 7 days before `exp` (and after it), the viewer, tools and settings show a **Renew** button. It opens `renewUrl?ext=<extension id>` in a new tab. After the user signs in or pays there, the page calls `chrome.runtime.sendMessage(ext, { type: 'localpdf:licence', key })`. Chrome delivers it only from the origin in `externally_connectable`. The extension checks the signature, rejects expired keys and keys that would shorten the licence, then stores the key. Open pages pick up the new key immediately. If the hand-off fails (another browser, or the page was opened directly), the page shows the key to paste in Settings instead.
+
+**Configure** the licence site in `licence.config.json` (`origin`, `renewUrl`), or at build time with `LICENCE_ORIGIN=... LICENCE_RENEW_URL=... npm run build`.
 
 ```bash
-node scripts/make-license.mjs "Customer Name" customer@example.com pro [2027-12-31]
+node scripts/make-license.mjs --name "Customer" --email c@example.com            # 35-day subscription key
+node scripts/make-license.mjs --name "Customer" --email c@example.com --perpetual
+node scripts/make-license.mjs --new-keypair keys/prod                           # production key pair; paste the printed public key into license.js
 ```
 
-`keys/dev-private.pem` is a **development** key and is not committed. Before release: generate a production key pair, keep the private key in the payment webhook (e.g. Paddle fulfilment), and replace `PUBLIC_KEY_B64`.
+**Example licence site** in `examples/licence-site/`: a renewal page that does the hand-off, `POST /api/licence` (issues a key for a paid-up subscription), and a Paddle Billing webhook (`/webhooks/paddle`, HMAC-verified) that records each subscription's paid-through date. Key expiry = paid-through + 3 days of grace. Without `PADDLE_WEBHOOK_SECRET` it runs in demo mode and issues keys straight away:
+
+```bash
+LICENCE_ORIGIN=http://localhost:8080 LICENCE_RENEW_URL=http://localhost:8080/renew npm run build
+node examples/licence-site/server.mjs      # then click Renew in the extension
+```
+
+Production still needs real sign-in (session cookie) in place of the demo email field, and a database in place of the in-memory map.
+
+The development signing key (`keys/dev-private.pem`) is not committed. To issue your own test keys, run `--new-keypair keys/dev`, put the printed public key in `src/lib/license.js`, and point `LICENCE_PRIVATE_KEY` at the new `private.pem`. Before release, do the same with a production key pair kept only on the licence site.
 
 ## Layout
 
@@ -54,7 +69,9 @@ src/lib/pdfops.worker.js   pdf-lib operations (merge, split, images, compress) o
 src/lib/raster.js          rendering-based operations (to images, OCR, redaction)
 src/lib/license.js         offline licence check and free caps
 src/lib/netlog.js          in-app network log
-test/e2e.mjs               27 end-to-end checks
+examples/licence-site/     example renewal page, key issuing, Paddle webhook
+scripts/                   key issuing (issue-license.mjs), CLI, icons
+test/e2e.mjs               36 end-to-end checks
 ```
 
 ## Known limits (MVP)

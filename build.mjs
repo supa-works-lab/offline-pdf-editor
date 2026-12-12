@@ -5,7 +5,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.dirname(new URL(import.meta.url).pathname);
-const out = path.join(root, 'dist');
+const out = process.env.OUTDIR ? path.resolve(process.env.OUTDIR) : path.join(root, 'dist');
+
+// Licence website (the only party that can hand a key to the extension)
+const licCfg = JSON.parse(fs.readFileSync(path.join(root, 'licence.config.json'), 'utf8'));
+const LICENCE_ORIGIN = new URL(process.env.LICENCE_ORIGIN || licCfg.origin).origin;
+const LICENCE_RENEW_URL = process.env.LICENCE_RENEW_URL || licCfg.renewUrl;
 const nm = (p) => path.join(root, 'node_modules', p);
 const watch = process.argv.includes('--watch');
 
@@ -19,7 +24,11 @@ function copy(src, dest) {
 }
 
 // Static files
-copy(path.join(root, 'src/manifest.json'), 'manifest.json');
+{
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'src/manifest.json'), 'utf8'));
+  man.externally_connectable = { matches: [LICENCE_ORIGIN + '/*'] };
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(man, null, 2));
+}
 copy(path.join(root, 'src/icons'), 'icons');
 for (const f of fs.readdirSync(path.join(root, 'src/pages'))) {
   if (f.endsWith('.html') || f.endsWith('.css')) copy(path.join(root, 'src/pages', f), f);
@@ -68,6 +77,7 @@ const opts = {
     'pdfops.worker': 'src/lib/pdfops.worker.js',
   },
   logLevel: 'info',
+  define: { __LICENCE_ORIGIN__: JSON.stringify(LICENCE_ORIGIN), __LICENCE_RENEW_URL__: JSON.stringify(LICENCE_RENEW_URL) },
 };
 // Content script must be a classic script (no ESM)
 const csOpts = { bundle: true, format: 'iife', target: 'chrome120', minify: !watch, outdir: path.join(out, 'content'), entryPoints: ['src/content/takeover.js'], logLevel: 'info' };

@@ -17,7 +17,11 @@ const check = (name, ok, info = '') => { results.push({ name, ok }); console.log
 
 // Test build: same as dist, plus host permission so the opt-in takeover can be tested without a prompt
 const ext = path.join(tmp, 'ext');
-fs.cpSync(path.join(root, 'dist'), ext, { recursive: true });
+// test build: the licence website is the example site on localhost:8767
+execSync('node build.mjs', { cwd: root, env: { ...process.env, OUTDIR: ext, LICENCE_ORIGIN: 'http://localhost:8767', LICENCE_RENEW_URL: 'http://localhost:8767/renew' }, stdio: 'ignore' });
+const licenceSite = (await import('node:child_process')).spawn('node', [path.join(root, 'examples/licence-site/server.mjs')], { env: { ...process.env, PORT: '8767' }, stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const makeKey = (args) => execSync(`node ${path.join(root, 'scripts/make-license.mjs')} ${args}`).toString().trim();
 const man = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json')));
 man.host_permissions = ['<all_urls>'];
 fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(man));
@@ -104,7 +108,7 @@ async function newPage(url) {
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl, eventsEnabled: true });
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${url}: ${m.text()}`); });
   page.on('pageerror', (e) => consoleErrors.push(`${url}: ${e.message}`));
-  page.on('request', (r) => { const u = r.url(); if (!/^(chrome-extension|chrome|blob|data):/.test(u) && !u.startsWith('http://localhost:8766')) externalRequests.push(u); });
+  page.on('request', (r) => { const u = r.url(); if (!/^(chrome-extension|chrome|blob|data):/.test(u) && !u.startsWith('http://localhost:876')) externalRequests.push(u); });
   if (url) await page.goto(url);
   await page.bringToFront();
   return page;
@@ -319,6 +323,42 @@ try {
   if (frame) tkOk = await frame.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 }).then(() => true).catch(() => false);
   check('takeover opens tab PDFs in Local PDF viewer', tkOk && (await tk.title()) === 'report.pdf');
 
+  // ---------- subscription renewal ----------
+  const real = JSON.parse(fs.readFileSync(path.join(root, 'dist/manifest.json')));
+  check('release manifest: no host permissions, one licence origin, CSP unchanged', !real.host_permissions && real.externally_connectable.matches.length === 1 && /connect-src 'self' blob: data:;/.test(real.content_security_policy.extension_pages));
+  const setKey = (k) => opt.evaluate((k) => chrome.storage.local.set({ licenseKey: k }), k);
+  const storedExpDays = () => opt.evaluate(async () => { const k = (await chrome.storage.local.get('licenseKey')).licenseKey; const p = JSON.parse(atob(k.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return p.exp ? (Date.parse(p.exp) - Date.now()) / 864e5 : Infinity; });
+  await setKey(makeKey('--name Sub --email sub@example.com --days 3'));
+  const v3 = await newPage(extUrl('viewer.html'));
+  await v3.waitForSelector('#renewBtn:not([hidden])', { timeout: 5000 }).catch(() => {});
+  const rtxt = await v3.$eval('#renewBtn', (e) => (e.hidden ? '' : e.textContent));
+  check('renew button appears when Pro is about to expire', /Renew Pro \(3 days left\)/.test(rtxt), rtxt);
+  const tabP = new Promise((r) => browser.once('targetcreated', r));
+  await v3.click('#renewBtn');
+  const renewPage = await (await tabP).page();
+  await renewPage.waitForSelector('#email');
+  check('renew opens the licence page with the extension id', renewPage.url().startsWith(`http://localhost:8767/renew?ext=${extId}`), renewPage.url());
+  await renewPage.type('#email', 'sub@example.com');
+  await renewPage.click('#renew');
+  await renewPage.waitForSelector('body[data-done]', { timeout: 10000 }).catch(() => {});
+  const days = await storedExpDays();
+  check('licence page hands the renewed key to the extension', days > 30 && days < 36, `${days.toFixed(1)} days, page says: ${await renewPage.$eval('#status', (e) => e.textContent)}`);
+  await v3.bringToFront();
+  await v3.waitForFunction(() => document.querySelector('#renewBtn').hidden, { timeout: 5000 }).then(() => check('renew button hides after renewal', true)).catch(() => check('renew button hides after renewal', false));
+  const send = (key) => renewPage.evaluate((ext, key) => new Promise((r) => chrome.runtime.sendMessage(ext, { type: 'localpdf:licence', key }, (x) => r(x || { ok: false, error: chrome.runtime.lastError?.message }))), extId, key);
+  const forged = await send('eyJwbGFuIjoicHJvIiwiZXhwIjoiMjA5OS0wMS0wMSJ9.' + 'A'.repeat(86));
+  check('forged key from licence page rejected', forged.ok === false && /Signature/.test(forged.error), JSON.stringify(forged));
+  const shorter = await send(makeKey('--name Sub --email sub@example.com --days 2'));
+  check('shorter key cannot replace a longer licence', shorter.ok === false && (await storedExpDays()) > 30, JSON.stringify(shorter));
+  const other = await newPage('http://localhost:8766/doc-page');
+  check('pages on other origins cannot message the extension', await other.evaluate((ext) => typeof chrome === 'undefined' || !chrome.runtime?.sendMessage, extId));
+  await other.close();
+  await setKey(makeKey('--name Sub --email sub@example.com --days -1'));
+  await t.bringToFront();
+  await t.goto(extUrl('tools.html#compress'));
+  await t.waitForSelector('#renewBtn:not([hidden])', { timeout: 5000 }).catch(() => {});
+  check('expired subscription turns Pro off and shows Renew', /expired/i.test(await t.$eval('#plan', (e) => e.textContent)) && /Pro expired: Renew/.test(await t.$eval('#renewBtn', (e) => e.textContent)));
+
   // ---------- network ----------
   check('no external network requests', externalRequests.length === 0, externalRequests.join(', '));
   check('network indicator reads 0', /0 external/.test(await v.$eval('#netlog', (e) => e.textContent)));
@@ -330,6 +370,7 @@ try {
   if (relevant.length) console.log('Console errors:\n  ' + relevant.slice(0, 20).join('\n  '));
   await browser.close();
   server.close();
+  licenceSite.kill();
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   process.exit(failed ? 1 : 0);
