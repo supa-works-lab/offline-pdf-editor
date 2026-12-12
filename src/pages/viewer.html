@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local PDF</title>
+<link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css">
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="viewer.css">
+<script type="module" src="viewer.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="viewer.html" target="_blank" title="Local PDF"><img src="icons/icon32.png" alt=""><span class="brand-name">Local PDF</span></a>
+  <button id="btnOpen" title="Open a PDF (Ctrl+O)">Open</button>
+  <button id="btnSave" class="primary" disabled title="Download with your changes (Ctrl+S)">Save</button>
+  <span class="sep"></span>
+  <button id="btnSidebar" disabled title="Thumbnails">▤</button>
+  <button id="btnPrev" disabled title="Previous page">‹</button>
+  <input id="pageNum" type="number" min="1" value="1" disabled> <span id="pageCount" class="muted">/ 0</span>
+  <button id="btnNext" disabled title="Next page">›</button>
+  <span class="sep"></span>
+  <button id="btnZoomOut" disabled title="Zoom out">−</button>
+  <select id="zoom" disabled>
+    <option value="auto">Auto</option><option value="page-fit">Fit page</option><option value="page-width">Fit width</option>
+    <option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option>
+  </select>
+  <button id="btnZoomIn" disabled title="Zoom in">+</button>
+  <button id="btnRotate" disabled title="Rotate view">⟳</button>
+  <span class="sep"></span>
+  <div id="editTools" class="edit-tools">
+    <button data-mode="0" class="active" disabled title="Select and fill forms">Select</button>
+    <button data-mode="9" disabled title="Highlight text">Highlight</button>
+    <button data-mode="3" disabled title="Add text">Text</button>
+    <button data-mode="15" disabled title="Draw">Draw</button>
+    <button data-mode="13" disabled title="Insert an image">Image</button>
+    <button id="btnSign" disabled title="Add a signature">Sign</button>
+    <button id="btnRedact" disabled title="Mark areas to remove permanently">Redact<span class="pro-badge">PRO</span></button>
+  </div>
+  <span id="editParams" class="edit-params"></span>
+  <span class="spacer"></span>
+  <input id="findInput" type="text" placeholder="Search" disabled size="10">
+  <button id="findPrev" disabled title="Previous match">↑</button>
+  <button id="findNext" disabled title="Next match">↓</button>
+  <span id="findStatus" class="muted small"></span>
+  <span class="sep"></span>
+  <a href="tools.html" target="_blank"><button>Tools</button></a>
+  <a href="options.html" target="_blank"><button title="Settings">⚙</button></a>
+  <button id="netlog" class="netbtn"></button>
+</header>
+<div id="redactBar" class="redact-bar" hidden>
+  <b>Redaction mode.</b> Drag boxes over anything you want removed. Saving turns the marked pages into images with the boxes burned in, so the text underneath is gone, not hidden.
+  <button id="redactClear">Clear boxes</button>
+  <button id="redactDone" class="primary">Done</button>
+</div>
+<main id="main">
+  <aside id="sidebar" hidden><div id="thumbs"></div></aside>
+  <div id="viewerContainer" tabindex="0">
+    <div id="viewer" class="pdfViewer"></div>
+  </div>
+  <section id="empty" class="empty">
+    <div id="dz" class="dropzone">
+      <h2>Open a PDF</h2>
+      <p class="dz-hint">Drop a file here or click to choose one.<br>It is opened and edited on this device only.</p>
+    </div>
+    <div id="recent"></div>
+  </section>
+</main>
+<dialog id="signDialog">
+  <h3>Add a signature</h3>
+  <div class="tabs"><button data-tab="draw" class="active">Draw</button><button data-tab="type">Type</button><button data-tab="saved">Saved</button></div>
+  <div data-pane="draw"><canvas id="sigCanvas" width="560" height="180"></canvas><div class="row"><button id="sigClear">Clear</button> <label>Colour <input id="sigColor" type="color" value="#1a237e"></label></div></div>
+  <div data-pane="type" hidden><input id="sigText" type="text" placeholder="Your name" size="30"> <select id="sigFont"><option value="cursive">Script</option><option value="'Brush Script MT', cursive">Brush</option><option value="serif">Serif italic</option></select><canvas id="sigTypeCanvas" width="560" height="180"></canvas></div>
+  <div data-pane="saved" hidden><div id="sigSaved" class="sig-saved"></div></div>
+  <div class="row end"><label><input id="sigRemember" type="checkbox" checked> Keep on this device for next time</label><span class="spacer"></span><button id="sigCancel">Cancel</button><button id="sigInsert" class="primary">Insert</button></div>
+</dialog>
+</body>
+</html>

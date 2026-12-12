@@ -1,0 +1,48 @@
+body { display:flex; flex-direction:column; overflow:hidden; }
+.topbar { gap:5px; font-size:13px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
+.topbar .brand, .topbar .muted, .topbar span { white-space:nowrap; }
+.topbar button { padding:4px 8px; }
+#pageNum { width:52px; }
+.small { font-size:12px; }
+.edit-tools { display:flex; gap:4px; }
+.edit-params { display:flex; gap:6px; align-items:center; }
+.edit-params input[type=range] { width:80px; }
+#main { position:relative; flex:1; display:flex; min-height:0; }
+#sidebar { width:170px; overflow:auto; background:var(--panel); border-right:1px solid var(--line); padding:10px; }
+#thumbs { display:flex; flex-direction:column; gap:12px; align-items:center; }
+.thumb { cursor:pointer; text-align:center; font-size:11px; color:var(--muted); }
+.thumb canvas { display:block; width:120px; box-shadow:0 1px 4px #0003; background:#fff; border:2px solid transparent; }
+.thumb.current canvas { border-color:var(--accent); }
+#viewerContainer { position:absolute; inset:0; overflow:auto; background:var(--bg); }
+#sidebar:not([hidden]) + #viewerContainer { left:170px; }
+#viewerContainer:focus { outline:none; }
+.pdfViewer .page { box-shadow:0 2px 10px #0002; border:none; margin:12px auto; }
+.empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; background:var(--bg); padding:20px; }
+.empty .dropzone { width:min(520px, 90vw); padding:48px; }
+#recent { width:min(520px, 90vw); }
+#recent h4 { margin:0 0 6px; color:var(--muted); font-weight:600; }
+#recent .item { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; }
+#recent .item:hover { background:var(--panel); }
+#recent .item button { padding:0 6px; border:none; background:none; color:var(--muted); }
+.redact-bar { background:#111; color:#fff; padding:8px 12px; display:flex; gap:10px; align-items:center; font-size:13px; }
+.redact-bar button { background:#333; color:#fff; border-color:#555; }
+.redact-bar button.primary { background:var(--accent); }
+body.redacting .page { cursor:crosshair; }
+body.redacting .textLayer, body.redacting .annotationLayer, body.redacting .annotationEditorLayer { pointer-events:none !important; }
+.redact-layer { position:absolute; inset:0; z-index:30; pointer-events:none; }
+body.redacting .redact-layer { pointer-events:auto; }
+.redact-box { position:absolute; background:#000c; outline:2px solid #e11; }
+.redact-box button { position:absolute; top:-10px; right:-10px; width:20px; height:20px; padding:0; border-radius:50%; font-size:11px; line-height:1; background:#e11; color:#fff; border:none; display:none; }
+body.redacting .redact-box button { display:block; }
+#signDialog canvas { border:1px solid var(--line); border-radius:8px; background:#fff; width:100%; touch-action:none; margin:8px 0; }
+#signDialog .tabs { display:flex; gap:4px; margin-bottom:6px; }
+#signDialog .row { display:flex; gap:8px; align-items:center; }
+#signDialog .row.end { margin-top:12px; }
+.sig-saved { display:flex; flex-wrap:wrap; gap:8px; min-height:80px; }
+.sig-saved .sig { position:relative; border:2px solid var(--line); border-radius:8px; background:#fff; padding:4px; cursor:pointer; }
+.sig-saved .sig.sel { border-color:var(--accent); }
+.sig-saved .sig img { height:60px; display:block; }
+.sig-saved .sig button { position:absolute; top:-8px; right:-8px; padding:0 5px; font-size:11px; border-radius:50%; }
+.topbar a button { color:inherit; }
+@media (max-width: 1500px) { .topbar .brand-name, .topbar .sep { display:none; } }
+@media (max-width: 1250px) { #btnRotate, #btnZoomOut, #btnZoomIn, #findPrev { display:none; } }

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local PDF – Tools</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="tools.css">
+<script type="module" src="tools.js"></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/icon32.png" alt="">Local PDF</a><span class="muted">Tools</span><span class="spacer"></span><span id="plan" class="muted small"></span><a href="viewer.html"><button>Viewer</button></a><a href="options.html"><button title="Settings">⚙</button></a><button id="netlog" class="netbtn"></button></header>
+<div class="layout">
+  <nav id="nav">
+    <a href="#organize">Merge &amp; organise</a>
+    <a href="#split">Split</a>
+    <a href="#images">Images to PDF</a>
+    <a href="#compress">Compress<span class="pro-badge">PRO</span></a>
+    <a href="#toimages">PDF to images<span class="pro-badge">PRO</span></a>
+    <a href="#ocr">OCR (searchable PDF)<span class="pro-badge">PRO</span></a>
+    <a href="#batch">Batch<span class="pro-badge">PRO</span></a>
+  </nav>
+  <main>
+    <section data-tool="organize">
+      <h2>Merge &amp; organise pages</h2>
+      <p class="muted">Add one or more PDFs, then drag pages to reorder, rotate or delete them. Download them as one file.</p>
+      <div class="dropzone" id="orgDrop"><span class="dz-hint">Drop PDFs here or click to add</span></div>
+      <div class="toolbar" id="orgBar" hidden>
+        <span id="orgInfo" class="muted"></span><span class="spacer"></span>
+        <button id="orgSelAll">Select all</button>
+        <button id="orgRotL" title="Rotate selected left">↺ Rotate</button>
+        <button id="orgRotR" title="Rotate selected right">↻ Rotate</button>
+        <button id="orgDel">Delete selected</button>
+        <button id="orgClear">Start over</button>
+        <button id="orgSave" class="primary">Download PDF</button>
+      </div>
+      <div class="progress" id="orgProg" hidden><div class="bar"></div><span class="label"></span></div>
+      <div id="orgGrid" class="grid"></div>
+    </section>
+
+    <section data-tool="split" hidden>
+      <h2>Split a PDF</h2>
+      <div class="dropzone" id="splitDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div id="splitOpts" class="opts" hidden>
+        <p id="splitInfo"></p>
+        <label><input type="radio" name="splitMode" value="each" checked> One file per page</label>
+        <label><input type="radio" name="splitMode" value="every"> A new file every <input id="splitN" type="number" min="1" value="2" style="width:60px"> pages</label>
+        <label><input type="radio" name="splitMode" value="ranges"> Custom ranges, one file each: <input id="splitRanges" type="text" placeholder="1-3, 4-6, 7-" size="20"></label>
+        <label><input type="radio" name="splitMode" value="extract"> Extract these pages into one file: <input id="splitExtract" type="text" placeholder="1, 3, 5-7" size="20"></label>
+        <div><button id="splitRun" class="primary">Split</button></div>
+      </div>
+      <div class="progress" id="splitProg" hidden><div class="bar"></div><span class="label"></span></div>
+    </section>
+
+    <section data-tool="images" hidden>
+      <h2>Images to PDF</h2>
+      <p class="muted">JPG, PNG, WebP, GIF and BMP. Each image becomes a page.</p>
+      <div class="dropzone" id="imgDrop"><span class="dz-hint">Drop images here or click to add</span></div>
+      <div id="imgList" class="img-list"></div>
+      <div id="imgOpts" class="opts" hidden>
+        <label>Page size <select id="imgSize"><option value="fit">Same as image</option><option value="a4">A4</option><option value="letter">US Letter</option></select></label>
+        <label>Margin <select id="imgMargin"><option value="0">None</option><option value="18">Small</option><option value="36">Normal</option></select></label>
+        <div><button id="imgRun" class="primary">Create PDF</button> <button id="imgClear">Clear</button></div>
+      </div>
+      <div class="progress" id="imgProg" hidden><div class="bar"></div><span class="label"></span></div>
+    </section>
+
+    <section data-tool="compress" hidden>
+      <h2>Compress a PDF</h2>
+      <p class="muted">Re-encodes photos and scans inside the file and rewrites its structure. Text and vector graphics stay sharp and selectable.</p>
+      <div class="dropzone" id="cmpDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div id="cmpOpts" class="opts" hidden>
+        <p id="cmpInfo"></p>
+        <label><input type="radio" name="cmpLevel" value="light"> Light: best quality</label>
+        <label><input type="radio" name="cmpLevel" value="balanced" checked> Balanced: good for sharing</label>
+        <label><input type="radio" name="cmpLevel" value="strong"> Strong: smallest file</label>
+        <label><input type="checkbox" id="cmpStrip"> Also remove metadata (title, author, XMP)</label>
+        <div><button id="cmpRun" class="primary">Compress</button></div>
+      </div>
+      <div class="progress" id="cmpProg" hidden><div class="bar"></div><span class="label"></span></div>
+      <p id="cmpResult"></p>
+    </section>
+
+    <section data-tool="toimages" hidden>
+      <h2>PDF to images</h2>
+      <div class="dropzone" id="tiDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div id="tiOpts" class="opts" hidden>
+        <p id="tiInfo"></p>
+        <label>Format <select id="tiFormat"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></label>
+        <label>Resolution <select id="tiDpi"><option value="72">72 dpi (screen)</option><option value="150" selected>150 dpi</option><option value="300">300 dpi (print)</option></select></label>
+        <label>Pages <input id="tiPages" type="text" placeholder="all" size="14"></label>
+        <div><button id="tiRun" class="primary">Convert</button></div>
+      </div>
+      <div class="progress" id="tiProg" hidden><div class="bar"></div><span class="label"></span></div>
+    </section>
+
+    <section data-tool="ocr" hidden>
+      <h2>OCR: make a scanned PDF searchable</h2>
+      <p class="muted">Recognises English text on scanned pages and adds an invisible text layer, so you can search, select and copy. The pages look exactly as before. Best effort: accuracy depends on scan quality.</p>
+      <div class="dropzone" id="ocrDrop"><span class="dz-hint">Drop a PDF here or click to choose</span></div>
+      <div id="ocrOpts" class="opts" hidden>
+        <p id="ocrInfo"></p>
+        <label><input type="checkbox" id="ocrSkip" checked> Skip pages that already contain text</label>
+        <div><button id="ocrRun" class="primary">Run OCR</button></div>
+      </div>
+      <div class="progress" id="ocrProg" hidden><div class="bar"></div><span class="label"></span></div>
+      <p id="ocrResult"></p>
+    </section>
+
+    <section data-tool="batch" hidden>
+      <h2>Batch</h2>
+      <p class="muted">Run one operation on many PDFs and download the results as a ZIP.</p>
+      <div class="dropzone" id="batchDrop"><span class="dz-hint">Drop PDFs here or click to add</span></div>
+      <ul id="batchList" class="batch-list"></ul>
+      <div id="batchOpts" class="opts" hidden>
+        <label>Operation <select id="batchOp"><option value="compress">Compress (balanced)</option><option value="compress-strong">Compress (strong)</option><option value="ocr">OCR</option><option value="toimages">PDF to PNG images</option><option value="merge">Merge into one PDF</option></select></label>
+        <div><button id="batchRun" class="primary">Run</button> <button id="batchClear">Clear</button></div>
+      </div>
+      <div class="progress" id="batchProg" hidden><div class="bar"></div><span class="label"></span></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,36 @@
+// Service worker: opens the viewer, and (only if the user opts in) registers the PDF takeover script.
+const TAKEOVER_ID = 'localpdf-takeover';
+
+chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') }));
+
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('options.html#welcome') });
+  await syncTakeover();
+});
+chrome.runtime.onStartup.addListener(syncTakeover);
+chrome.permissions.onAdded.addListener(syncTakeover);
+chrome.permissions.onRemoved.addListener(syncTakeover);
+chrome.storage.onChanged.addListener((c) => { if (c.takeover) syncTakeover(); });
+
+// Serialised so overlapping triggers (storage change + message) cannot double-register.
+let chain = Promise.resolve();
+function syncTakeover() {
+  chain = chain.then(doSync).catch((e) => console.warn('takeover sync', e));
+  return chain;
+}
+async function doSync() {
+  const { takeover = false } = await chrome.storage.local.get('takeover');
+  const granted = await chrome.permissions.contains({ origins: ['<all_urls>'] });
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [TAKEOVER_ID] });
+  if (takeover && granted) {
+    if (!existing.length) {
+      await chrome.scripting.registerContentScripts([{ id: TAKEOVER_ID, js: ['content/takeover.js'], matches: ['<all_urls>'], runAt: 'document_end', allFrames: false, persistAcrossSessions: true }]);
+    }
+  } else if (existing.length) {
+    await chrome.scripting.unregisterContentScripts({ ids: [TAKEOVER_ID] });
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, _s, reply) => {
+  if (msg?.type === 'syncTakeover') { syncTakeover().then(() => reply(true)); return true; }
+});

@@ -1,0 +1,336 @@
+// End-to-end test: loads the built extension in Chrome and exercises every feature.
+// Run: npm run build && node test/e2e.mjs
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { execSync } from 'node:child_process';
+import { PDFDocument, StandardFonts, PDFName } from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const tmp = fs.mkdtempSync('/tmp/localpdf-e2e-');
+const dl = path.join(tmp, 'downloads');
+fs.mkdirSync(dl);
+const results = [];
+const check = (name, ok, info = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`); };
+
+// Test build: same as dist, plus host permission so the opt-in takeover can be tested without a prompt
+const ext = path.join(tmp, 'ext');
+fs.cpSync(path.join(root, 'dist'), ext, { recursive: true });
+const man = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json')));
+man.host_permissions = ['<all_urls>'];
+fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(man));
+
+// ---------- fixtures ----------
+async function textPdf(pages = 3) {
+  const d = await PDFDocument.create();
+  const f = await d.embedFont(StandardFonts.Helvetica);
+  for (let i = 1; i <= pages; i++) {
+    const p = d.addPage([612, 792]);
+    p.drawText(`Hello page ${i}`, { x: 72, y: 700, size: 24, font: f });
+    p.drawText(i === 2 ? 'Account number SECRET-98765 is confidential' : 'Nothing to hide here', { x: 72, y: 600, size: 14, font: f });
+  }
+  d.setTitle('Fixture title');
+  return d.save();
+}
+async function formPdf() {
+  const d = await PDFDocument.create();
+  const p = d.addPage([612, 792]);
+  const form = d.getForm();
+  const tf = form.createTextField('fullname');
+  tf.addToPage(p, { x: 72, y: 650, width: 300, height: 28 });
+  const cb = form.createCheckBox('agree');
+  cb.addToPage(p, { x: 72, y: 600, width: 18, height: 18 });
+  return d.save();
+}
+async function photoPdf() {
+  // a PDF with a big noisy RGB image stored with Flate: should compress well
+  const d = await PDFDocument.create();
+  const w = 1800, h = 1200, raw = Buffer.alloc(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 3; raw[o] = (x * 255 / w) | 0; raw[o + 1] = (y * 255 / h) | 0; raw[o + 2] = ((x ^ y) & 255); }
+  // build a PNG with node's zlib to embed
+  const zlib = await import('node:zlib');
+  const rows = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) raw.copy(rows, y * (w * 3 + 1) + 1, y * w * 3, (y + 1) * w * 3);
+  const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, data) => { const l = Buffer.alloc(4); l.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(t), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  const img = await d.embedPng(png);
+  const p = d.addPage([612, 792]);
+  p.drawImage(img, { x: 36, y: 300, width: 540, height: 360 });
+  p.drawText('Caption stays as text', { x: 72, y: 250, size: 14 });
+  return { bytes: await d.save(), png };
+}
+const files = {
+  text: path.join(tmp, 'text.pdf'), form: path.join(tmp, 'form.pdf'), photo: path.join(tmp, 'photo.pdf'), png: path.join(tmp, 'photo.png'),
+};
+fs.writeFileSync(files.text, await textPdf());
+fs.writeFileSync(files.form, await formPdf());
+const photo = await photoPdf();
+fs.writeFileSync(files.photo, photo.bytes);
+fs.writeFileSync(files.png, photo.png);
+
+async function pdfText(bytes) {
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 }).promise;
+  const out = [];
+  for (let i = 1; i <= doc.numPages; i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((t) => t.str).join(' '));
+  return { pages: out, num: doc.numPages, doc };
+}
+
+// ---------- browser ----------
+const server = http.createServer((req, res) => {
+  if (req.url === '/doc.pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end(fs.readFileSync(files.text)); }
+  if (req.url === '/no-extension') { res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename="report.pdf"' }); return res.end(fs.readFileSync(files.text)); }
+  res.writeHead(404); res.end();
+}).listen(8766);
+
+const browser = await puppeteer.launch({
+  executablePath: '/usr/bin/google-chrome', headless: 'new',
+  args: ['--no-sandbox', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,1000'],
+  defaultViewport: { width: 1400, height: 950 },
+});
+const swTarget = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'));
+const extId = new URL(swTarget.url()).host;
+const extUrl = (p) => `chrome-extension://${extId}/${p}`;
+const consoleErrors = [];
+const externalRequests = [];
+
+async function newPage(url) {
+  const page = await browser.newPage();
+  const cdp = await page.createCDPSession();
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl, eventsEnabled: true });
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${url}: ${m.text()}`); });
+  page.on('pageerror', (e) => consoleErrors.push(`${url}: ${e.message}`));
+  page.on('request', (r) => { const u = r.url(); if (!/^(chrome-extension|chrome|blob|data):/.test(u) && !u.startsWith('http://localhost:8766')) externalRequests.push(u); });
+  if (url) await page.goto(url);
+  await page.bringToFront();
+  return page;
+}
+async function waitDownload(match, timeout = 60000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    const f = fs.readdirSync(dl).find((x) => match.test(x) && !x.endsWith('.crdownload'));
+    if (f) { await new Promise((r) => setTimeout(r, 300)); const b = fs.readFileSync(path.join(dl, f)); fs.renameSync(path.join(dl, f), path.join(tmp, 'got-' + f)); return b; }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error('download timeout ' + match);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const upload = async (page, sel, ...paths) => { const input = await page.$(`${sel} input[type=file]`); await input.uploadFile(...paths); };
+
+try {
+  // ---------- viewer ----------
+  const v = await newPage(extUrl('viewer.html'));
+  await upload(v, '#dz', files.text);
+  await v.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 }).catch(async (e) => { await v.screenshot({ path: tmp + '/viewer-fail.png' }); console.log(tmp); throw e; });
+  check('viewer renders pages', (await v.$$('.page')).length === 3);
+  check('page count shown', (await v.$eval('#pageCount', (e) => e.textContent)) === '/ 3');
+  await v.click('#btnSidebar');
+  await v.waitForFunction(() => document.querySelectorAll('#thumbs canvas').length === 3 && [...document.querySelectorAll('#thumbs canvas')].every((c) => c.width > 120), { timeout: 10000 }).then(() => check('thumbnails render', true)).catch(() => check('thumbnails render', false));
+  await v.type('#findInput', 'SECRET');
+  await v.waitForFunction(() => /1 of 1/.test(document.querySelector('#findStatus').textContent), { timeout: 10000 }).then(() => check('search finds text', true)).catch(async () => check('search finds text', false, await v.$eval('#findStatus', (e) => e.textContent)));
+  await v.select('#zoom', '1.5');
+  await sleep(500);
+  check('zoom changes scale', Math.abs((await v.evaluate(() => PDFViewerApplication.pdfViewer.currentScale)) - 1.5) < 0.01);
+
+  // free text annotation
+  await v.click('#editTools [data-mode="3"]');
+  await sleep(500);
+  const p1 = await v.$('.page[data-page-number="1"]');
+  const box = await p1.boundingBox();
+  await v.evaluate(() => PDFViewerApplication.pdfViewer.currentPageNumber = 1);
+  await sleep(300);
+  const box1 = await (await v.$('.page[data-page-number="1"]')).boundingBox();
+  await v.mouse.click(box1.x + 150, box1.y + 300);
+  await sleep(500);
+  await v.keyboard.type('Annotated locally');
+  await v.keyboard.press('Escape');
+  await sleep(300);
+  // ink
+  await v.click('#editTools [data-mode="15"]');
+  await sleep(500);
+  await v.mouse.move(box1.x + 200, box1.y + 450); await v.mouse.down();
+  for (let i = 0; i < 10; i++) await v.mouse.move(box1.x + 200 + i * 15, box1.y + 450 + (i % 2) * 20);
+  await v.mouse.up();
+  await sleep(300);
+  // signature (typed)
+  await v.click('#btnSign');
+  await v.click('#signDialog [data-tab="type"]');
+  await v.type('#sigText', 'Andre Test');
+  await v.click('#sigInsert');
+  await sleep(1500);
+  check('signature inserted as image', (await v.$$('.stampEditor')).length > 0);
+  await v.click('#btnSave');
+  const saved = await waitDownload(/^text\.pdf$/);
+  const savedDoc = await PDFDocument.load(saved);
+  const annots = (savedDoc.getPage(0).node.Annots()?.asArray() || []).map((r) => String(savedDoc.context.lookup(r).get(PDFName.of('Subtype'))));
+  check('saved PDF contains annotations', annots.includes('/FreeText') && annots.includes('/Ink') && annots.includes('/Stamp'), annots.join(','));
+
+  // forms
+  await upload(v, '#dz', files.form).catch(async () => { const input = await v.$('#dz input[type=file]'); await input.uploadFile(files.form); });
+  await v.waitForSelector('.annotationLayer input[type=text], .annotationLayer .textWidgetAnnotation input', { timeout: 15000 });
+  await v.click('.annotationLayer .textWidgetAnnotation input');
+  await v.keyboard.type('Jane Local');
+  await v.click('.annotationLayer .buttonWidgetAnnotation.checkBox input');
+  await v.keyboard.press('Tab');
+  await sleep(400);
+  await v.click('#btnSave');
+  const formSaved = await waitDownload(/^form\.pdf$/);
+  const fd = await PDFDocument.load(formSaved);
+  check('form fields filled and saved', fd.getForm().getTextField('fullname').getText() === 'Jane Local' && fd.getForm().getCheckBox('agree').isChecked());
+
+  // recent files (OPFS)
+  const v2 = await newPage(extUrl('viewer.html'));
+  await v2.waitForSelector('#recent .item', { timeout: 5000 }).then(() => check('recent files kept in OPFS', true)).catch(() => check('recent files kept in OPFS', false));
+  await v2.close();
+
+  // licence gating then activation
+  await v.click('#btnRedact');
+  await sleep(300);
+  check('redaction gated without licence', !!(await v.$('dialog[open]')));
+  await v.keyboard.press('Escape');
+  const key = execSync(`node ${path.join(root, 'scripts/make-license.mjs')} Tester t@example.com pro`).toString().trim();
+  const opt = await newPage(extUrl('options.html'));
+  await opt.type('#licenseKey', key);
+  await opt.click('#saveKey');
+  await opt.waitForFunction(() => /Active: PRO/.test(document.querySelector('#licenseStatus').textContent), { timeout: 5000 }).then(() => check('licence verified offline (Ed25519)', true)).catch(async () => check('licence verified offline (Ed25519)', false, await opt.$eval('#licenseStatus', (e) => e.textContent)));
+  await opt.evaluate(() => { document.querySelector('#licenseKey').value = 'eyJwbGFuIjoicHJvIn0.AAAA'; });
+  await opt.click('#saveKey');
+  await sleep(300);
+  check('forged licence rejected', (await opt.evaluate(async () => (await chrome.storage.local.get('licenseKey')).licenseKey)).startsWith(key.slice(0, 20)));
+
+  // redaction
+  await v.bringToFront();
+  await upload(v, '#dz', files.text);
+  await v.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });
+  await v.evaluate(() => { PDFViewerApplication.pdfViewer.currentScaleValue = '1'; PDFViewerApplication.pdfViewer.currentPageNumber = 2; });
+  await sleep(800);
+  await v.click('#btnRedact');
+  await v.waitForSelector('body.redacting .redact-layer');
+  const pg2 = await (await v.$('.page[data-page-number="2"]')).boundingBox();
+  // text at y=600pt from bottom => 192pt from top on a 792pt page; scale 1 * CSS 96/72
+  const s = pg2.width / 612;
+  await v.mouse.move(pg2.x + 60 * s, pg2.y + 175 * s); await v.mouse.down(); await v.mouse.move(pg2.x + 500 * s, pg2.y + 200 * s, { steps: 5 }); await v.mouse.up();
+  check('redaction box drawn', (await v.$$('.redact-box')).length === 1);
+  await v.click('#btnSave');
+  const red = await waitDownload(/text-redacted\.pdf$/);
+  const rt = await pdfText(red);
+  check('redacted text removed from file', !rt.pages.join(' ').includes('SECRET') && rt.pages[0].includes('Hello page 1') && rt.pages[2].includes('Hello page 3'), JSON.stringify(rt.pages));
+  check('redacted file has no leftover secret bytes', !Buffer.from(red).toString('latin1').includes('SECRET') && !(await PDFDocument.load(red)).getTitle());
+
+  // ---------- tools ----------
+  const t = await newPage(extUrl('tools.html#organize'));
+  await upload(t, '#orgDrop', files.text, files.form);
+  await t.waitForFunction(() => document.querySelectorAll('#orgGrid .card').length === 4, { timeout: 10000 });
+  // rotate page 1, delete page 2, move last to first
+  await t.evaluate(() => { document.querySelectorAll('#orgGrid .card')[0].querySelector('[data-a="r"]').click(); });
+  await t.evaluate(() => { document.querySelectorAll('#orgGrid .card')[1].querySelector('[data-a="d"]').click(); });
+  const cards = await t.$$('#orgGrid .card');
+  const a = await cards[2].boundingBox(), b = await cards[0].boundingBox();
+  await t.evaluate(() => {
+    const cs = document.querySelectorAll('#orgGrid .card'); const dt = new DataTransfer();
+    cs[2].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    cs[0].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    cs[0].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  await t.click('#orgSave');
+  const merged = await waitDownload(/^merged\.pdf$/);
+  const md = await PDFDocument.load(merged);
+  const mt = await pdfText(merged);
+  check('merge + reorder + rotate + delete', md.getPageCount() === 3 && mt.pages[0] === '' && mt.pages[1].includes('Hello page 1') && md.getPage(1).getRotation().angle === 90 && mt.pages[2].includes('Hello page 3'), JSON.stringify(mt.pages));
+
+  await t.goto(extUrl('tools.html#split'));
+  await upload(t, '#splitDrop', files.text);
+  await t.waitForSelector('#splitOpts:not([hidden])');
+  await t.click('#splitRun');
+  const zip = await waitDownload(/text-split\.zip$/);
+  const { unzipSync } = await import('fflate');
+  const parts = unzipSync(new Uint8Array(zip));
+  check('split into one file per page (zip)', Object.keys(parts).length === 3);
+  await t.click('input[value=extract]');
+  await t.type('#splitExtract', '3,1');
+  await t.click('#splitRun');
+  const ex = await pdfText(await waitDownload(/text-pages\.pdf$/));
+  check('extract pages in custom order', ex.num === 2 && ex.pages[0].includes('page 3') && ex.pages[1].includes('page 1'));
+
+  await t.goto(extUrl('tools.html#images'));
+  await upload(t, '#imgDrop', files.png, files.png);
+  await t.waitForSelector('#imgOpts:not([hidden])');
+  await t.select('#imgSize', 'a4');
+  await t.click('#imgRun');
+  const imgs = await PDFDocument.load(await waitDownload(/^images\.pdf$/));
+  check('images to PDF', imgs.getPageCount() === 2 && Math.round(imgs.getPage(0).getWidth()) === 842);
+
+  await t.goto(extUrl('tools.html#compress'));
+  await upload(t, '#cmpDrop', files.photo);
+  await t.waitForSelector('#cmpOpts:not([hidden])');
+  await t.click('#cmpRun');
+  const cmp = await waitDownload(/photo-compressed\.pdf$/);
+  const ct = await pdfText(cmp);
+  check('compress shrinks images, keeps text', cmp.length < photo.bytes.length * 0.5 && ct.pages[0].includes('Caption stays as text'), `${photo.bytes.length} -> ${cmp.length}`);
+
+  await t.goto(extUrl('tools.html#toimages'));
+  await upload(t, '#tiDrop', files.text);
+  await t.waitForSelector('#tiOpts:not([hidden])');
+  await t.click('#tiRun');
+  const tiz = unzipSync(new Uint8Array(await waitDownload(/text-images\.zip$/)));
+  check('PDF to images', Object.keys(tiz).length === 3 && tiz[Object.keys(tiz)[0]][1] === 0x50);
+
+  // OCR: make a "scan" (image-only PDF) of text, then OCR it
+  const scanPng = await t.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 1700; c.height = 2200;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#111'; g.font = '64px serif';
+    ['The quick brown fox jumps', 'over the lazy dog.', 'Invoice number 4821 due today.'].forEach((l, i) => g.fillText(l, 150, 300 + i * 120));
+    return c.toDataURL('image/png');
+  });
+  const scanDoc = await PDFDocument.create();
+  const sImg = await scanDoc.embedPng(Buffer.from(scanPng.split(',')[1], 'base64'));
+  scanDoc.addPage([612, 792]).drawImage(sImg, { x: 0, y: 0, width: 612, height: 792 });
+  const scanPath = path.join(tmp, 'scan.pdf');
+  fs.writeFileSync(scanPath, await scanDoc.save());
+  await t.goto(extUrl('tools.html#ocr'));
+  await upload(t, '#ocrDrop', scanPath);
+  await t.waitForSelector('#ocrOpts:not([hidden])');
+  await t.click('#ocrRun');
+  const ocr = await pdfText(await waitDownload(/scan-searchable\.pdf$/, 120000));
+  check('OCR adds searchable text', /quick/i.test(ocr.pages[0]) && /4821/.test(ocr.pages[0]), ocr.pages[0].slice(0, 120));
+
+  await t.goto(extUrl('tools.html#batch'));
+  await upload(t, '#batchDrop', files.photo, files.text);
+  await t.waitForSelector('#batchOpts:not([hidden])');
+  await t.click('#batchRun');
+  const bz = unzipSync(new Uint8Array(await waitDownload(/batch-compress\.zip$/)));
+  check('batch compress to zip', Object.keys(bz).length === 2);
+
+  // ---------- PDF link takeover (opt-in) ----------
+  const tk = await newPage();
+  await tk.goto('http://localhost:8766/doc.pdf');
+  await sleep(1500);
+  check('takeover is off by default', !(await tk.$('iframe')));
+  await opt.evaluate(async () => { await chrome.storage.local.set({ takeover: true }); await chrome.runtime.sendMessage({ type: 'syncTakeover' }); });
+  await sleep(500);
+  await tk.goto('http://localhost:8766/no-extension');
+  await tk.waitForSelector('iframe', { timeout: 8000 }).catch(() => {});
+  const frame = (await tk.$('iframe')) && (await (await tk.$('iframe')).contentFrame());
+  let tkOk = false;
+  if (frame) tkOk = await frame.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 }).then(() => true).catch(() => false);
+  check('takeover opens tab PDFs in Local PDF viewer', tkOk && (await tk.title()) === 'report.pdf');
+
+  // ---------- network ----------
+  check('no external network requests', externalRequests.length === 0, externalRequests.join(', '));
+  check('network indicator reads 0', /0 external/.test(await v.$eval('#netlog', (e) => e.textContent)));
+} catch (e) {
+  console.error(e);
+  check('test run completed', false, e.message);
+} finally {
+  const relevant = consoleErrors.filter((e) => !/favicon|Failed to load resource.*404/.test(e));
+  if (relevant.length) console.log('Console errors:\n  ' + relevant.slice(0, 20).join('\n  '));
+  await browser.close();
+  server.close();
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} passed`);
+  process.exit(failed ? 1 : 0);
+}

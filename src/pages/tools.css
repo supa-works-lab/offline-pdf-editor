@@ -1,0 +1,28 @@
+.layout { display:flex; min-height:calc(100% - 50px); }
+#nav { width:220px; padding:14px 10px; display:flex; flex-direction:column; gap:2px; border-right:1px solid var(--line); background:var(--panel); }
+#nav a { padding:8px 10px; border-radius:6px; text-decoration:none; color:var(--ink); }
+#nav a:hover { background:var(--bg); }
+#nav a.active { background:var(--accent); color:#fff; }
+main { flex:1; padding:20px 28px; max-width:1100px; }
+main h2 { margin-top:0; }
+.small { font-size:12px; }
+.toolbar { display:flex; gap:6px; align-items:center; margin:12px 0; flex-wrap:wrap; position:sticky; top:0; background:var(--bg); padding:6px 0; z-index:2; }
+.opts { display:flex; flex-direction:column; gap:10px; margin:14px 0; align-items:flex-start; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:14px; margin-top:12px; }
+.card { background:var(--panel); border:2px solid var(--line); border-radius:10px; padding:8px; text-align:center; cursor:grab; user-select:none; position:relative; }
+.card.sel { border-color:var(--accent); }
+.card.dragging { opacity:.4; }
+.card.drop-before { box-shadow:-4px 0 0 var(--accent); }
+.card .thumbwrap { height:150px; display:flex; align-items:center; justify-content:center; }
+.card canvas { max-width:100%; max-height:150px; box-shadow:0 1px 4px #0003; background:#fff; transition:transform .2s; }
+.card .meta { font-size:11px; color:var(--muted); margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.card .acts { position:absolute; top:4px; right:4px; display:none; gap:2px; }
+.card:hover .acts { display:flex; }
+.card .acts button { padding:0 5px; font-size:12px; }
+.card .file-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; }
+.img-list { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.img-list .it { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px; }
+.img-list img { height:100px; display:block; }
+.img-list .it .acts { position:absolute; top:2px; right:2px; display:flex; gap:2px; }
+.img-list .it .acts button { padding:0 4px; font-size:11px; }
+.batch-list { padding-left:18px; }
