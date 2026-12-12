@@ -1,4 +1,5 @@
-// Renders the Chrome Web Store images: five 1280x800 screenshots of the real UI, the 440x280
+// Renders the Chrome Web Store screenshots (five 1280x800 of the real UI); promo-images.mjs then
+// overwrites the simple 440x280
 // small promo tile and the 1400x560 marquee. Run after `npm run build`:
 //   node scripts/store-images.mjs <outdir> <sample.pdf>
 import puppeteer from 'puppeteer-core';
