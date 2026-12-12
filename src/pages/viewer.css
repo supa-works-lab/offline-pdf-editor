@@ -182,3 +182,15 @@ body.mode-edittext .textLayer, body.mode-edittext .annotationEditorLayer, body.m
 .sc-amt { min-width:62px; font-weight:600; border-radius:999px; }
 .sc-amt.suggested { border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 .support-card .sc-close { flex:none; }
+
+/* trust badges and company-use section (start screen) */
+.badges { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 22px; }
+.badge { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px; font-size:13px; font-weight:600; background:color-mix(in srgb, var(--ok) 9%, var(--panel)); color:color-mix(in srgb, var(--ok) 75%, var(--ink)); border:1px solid color-mix(in srgb, var(--ok) 22%, var(--line)); }
+.badge .ic { width:16px; height:16px; color:var(--ok); }
+.biz { display:grid; grid-template-columns:repeat(auto-fill, minmax(440px, 1fr)); gap:16px; }
+.biz-item { display:flex; gap:14px; padding:18px; background:var(--panel); border:1px solid var(--line); border-radius:16px; }
+.biz-item .fi { flex:none; width:40px; height:40px; border-radius:11px; display:grid; place-items:center; background:linear-gradient(135deg, var(--violet), #3fb6ff); color:#fff; }
+.biz-item .fi .ic { width:20px; height:20px; }
+.biz-item b { display:block; font-size:15px; margin-bottom:3px; }
+.biz-item span:not(.fi) { color:var(--muted); font-size:13px; }
+body:not(.no-doc) .donate-btn .lbl { display:none; }

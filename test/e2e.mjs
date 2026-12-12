@@ -485,6 +485,14 @@ try {
   const donatePage = await (await tabP).page();
   donatePage.on('request', (r) => { const u = r.url(); if (!u.startsWith('http://localhost:876')) externalRequests.push(u); });
   await donatePage.waitForSelector('#donate');
+  check('Donate button in every header', await v3.$('.topbar [data-donate]') && await opt.$('.topbar [data-donate]') && await t.$('.topbar [data-donate]'));
+  check('trust badges and company-use section, no unbacked endorsements', await v3.evaluate(() => document.querySelectorAll('.badges .badge').length === 6 && document.querySelectorAll('.biz-item').length === 4 && /GDPR-friendly/.test(document.body.innerText) && !/recommended by|approved for|certified|GDPR compliant/i.test(document.body.innerText)));
+  check('security one-pager ships inside the extension', await v3.evaluate(async () => (await (await fetch('SECURITY.txt')).text()).includes('Security one-pager')));
+  const tabD = browser.waitForTarget((x) => x.type() === 'page' && x.url().startsWith('http://localhost:8767/donate?currency=EUR'), { timeout: 10000 });
+  await v3.bringToFront(); await v3.$eval('.topbar [data-donate]', (b) => b.click());
+  const dp = await (await tabD).page();
+  check('Donate button opens the donation page', !!dp, dp?.url());
+  await dp?.close();
   check('picking an amount opens the donation page with amount and extension id', donatePage.url().startsWith(`http://localhost:8767/donate?amount=5&currency=EUR&ext=${extId}`), donatePage.url());
   await donatePage.click('#donate');
   await donatePage.waitForSelector('body[data-done]', { timeout: 10000 }).catch(() => {});

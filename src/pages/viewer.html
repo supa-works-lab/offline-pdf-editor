@@ -51,6 +51,7 @@
   </div>
   <button id="btnTools" class="doc-only" data-icon="panel-right" disabled title="Page tools, compress, OCR, export (applied to this PDF)"><span class="lbl">Tools</span></button>
   <a href="tools.html" target="_blank" class="no-doc-only"><button class="ghost" data-icon="wrench" title="Merge, split, compress, OCR and more"><span class="lbl">Tools</span></button></a>
+  <button class="donate-btn" data-donate data-icon="heart" title="Support this free, open-source editor with a donation"><span class="lbl">Donate</span></button>
   <a href="options.html" target="_blank"><button class="ghost icon-only" data-icon="settings" title="Settings"></button></a>
   <button id="netlog" class="netbtn"></button>
 </header>
@@ -120,7 +121,8 @@
           <ul class="trust">
             <li data-icon="wifi-off">Works offline</li>
             <li data-icon="cpu">Runs on your device</li>
-            <li data-icon="lock">No account, no tracking</li>
+            <li data-icon="lock">No account, no tracking, no analytics</li>
+            <li data-icon="code">Open source (AGPL)</li>
           </ul>
         </div>
         <div class="hero-art" aria-hidden="true">
@@ -196,9 +198,24 @@
         <a class="feature" data-act="open-tools"><span class="fi" data-icon="images"></span><b>Images</b><span>Move, delete or extract images, or export pages as pictures.</span></a>
       </div>
 
+      <h2 class="section-title">Built for confidential documents and company use</h2>
+      <div class="badges" aria-label="Privacy facts">
+        <span class="badge" data-icon="hard-drive">Your files never leave your device</span>
+        <span class="badge" data-icon="shield-check">GDPR-friendly: no personal data collected</span>
+        <span class="badge" data-icon="badge-check">0 external requests, see for yourself</span>
+        <span class="badge" data-icon="wifi-off">Works fully offline</span>
+        <span class="badge" data-icon="eye-off">No account, no tracking, no analytics</span>
+        <span class="badge" data-icon="code">Open source (AGPL-3.0), auditable</span>
+      </div>
+      <div class="biz">
+        <div class="biz-item"><span class="fi" data-icon="cpu"></span><div><b>Processed locally, every time</b><span>Editing, OCR, redaction, compression and passwords all run inside your browser. There is no server to upload to, so contracts, HR files and client data stay on your computer.</span></div></div>
+        <div class="biz-item"><span class="fi" data-icon="lock"></span><div><b>Blocked from the internet by design</b><span>The extension's own security policy only allows it to load its bundled files. Even a bug could not send a document out; Chrome itself would block the request.</span></div></div>
+        <div class="biz-item"><span class="fi" data-icon="scale"></span><div><b>No third party sees your documents</b><span>The extension collects no personal data and runs no analytics. Documents are never sent to us or anyone else, which keeps privacy reviews simple.</span></div></div>
+        <div class="biz-item"><span class="fi" data-icon="code"></span><div><b>Verifiable by your IT team</b><span>The source code is public, the permissions are minimal, and the network indicator logs every request. Admins can check all of it before rolling it out.</span></div></div>
+      </div>
       <div class="proof">
         <span class="proof-ic" data-icon="badge-check"></span>
-        <div><b>Don't take our word for it.</b> The green indicator at the top counts every request that leaves your device. It stays at zero. The extension has no permission to reach the internet from its editor, and its <a href="https://github.com/" id="srcLink" target="_blank" rel="noopener">source code is open</a> (AGPL-3.0) for anyone to check.</div>
+        <div><b>Don't take our word for it.</b> The green indicator at the top counts every request that leaves your device. It stays at zero. The extension has no permission to reach the internet from its editor, and its <a href="https://github.com/" id="srcLink" target="_blank" rel="noopener">source code is open</a> (AGPL-3.0) for anyone to check. Read the <a href="SECURITY.txt" target="_blank">security one-pager</a> for the step-by-step checks.</div>
       </div>
     </div>
   </section>

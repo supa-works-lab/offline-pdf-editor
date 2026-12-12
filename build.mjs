@@ -66,6 +66,7 @@ for (const p of lic) {
 }
 fs.writeFileSync(path.join(out, 'THIRD_PARTY_LICENSES.txt'), txt);
 copy(path.join(root, 'LICENSE'), 'LICENSE.txt');
+copy(path.join(root, 'SECURITY.md'), 'SECURITY.txt');
 
 const opts = {
   bundle: true,

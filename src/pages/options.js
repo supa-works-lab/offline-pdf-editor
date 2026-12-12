@@ -1,10 +1,11 @@
 import { $, toast } from '../lib/ui.js';
 import { mountNetLog } from '../lib/netlog.js';
-import { getSupportStatus, acceptSupporterToken, donateUrl, verifySupporterToken, readState, clearSupporterToken } from '../lib/supporter.js';
+import { getSupportStatus, acceptSupporterToken, donateUrl, verifySupporterToken, readState, clearSupporterToken, mountDonateButtons } from '../lib/supporter.js';
 import { clearDrafts } from '../lib/drafts.js';
 import { setDefaultViewer } from '../lib/takeover.js';
 import { applyIcons } from '../lib/icons.js';
 applyIcons();
+mountDonateButtons();
 
 mountNetLog($('#netlog'));
 $('#version').textContent = chrome.runtime.getManifest().version;

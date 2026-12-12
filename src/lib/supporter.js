@@ -161,3 +161,8 @@ export async function mountSupportCard(host, { force = false } = {}) {
   host.querySelector('[data-act=later]').addEventListener('click', async () => { await snoozeSupport(); host.hidden = true; host.innerHTML = ''; });
   return true;
 }
+
+/** Wire every [data-donate] button (header Donate buttons) to open the donation page in a new tab. */
+export function mountDonateButtons(root = document) {
+  for (const b of root.querySelectorAll('[data-donate]')) b.addEventListener('click', () => chrome.tabs.create({ url: donateUrl(null) }));
+}

@@ -42,6 +42,7 @@ Set `"repository"` in `package.json` (or `SOURCE_URL=... npm run build`) so the 
 
 ## Yearly pay-what-you-want
 
+- A small **Donate** button sits in the header of every page and opens the donation page in a tab.
 - The card appears **only on the start screen**, never while a document is open.
 - First shown after **21 days** since install and at least **5 opened documents**; after that, at most once a year.
 - Suggested amounts (from `donation.config.json`) plus **Other** and **Not now**. "Not now" or picking an amount hides it for 365 days.
