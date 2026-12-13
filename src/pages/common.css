@@ -59,7 +59,7 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
 #toasts { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; z-index:1000; align-items:center; }
 .toast { background:var(--ink); color:var(--bg); padding:9px 16px; border-radius:999px; box-shadow:var(--shadow-lg); animation:rise .2s ease-out; font-weight:500; }
 .toast.error { background:var(--danger); color:#fff; }
-.toast.ok { background:var(--ok); color:#fff; }
+.toast.ok { background:var(--ok); color:var(--bg); }
 @keyframes rise { from { opacity:0; transform:translateY(8px); } }
 dialog { border:1px solid var(--line); border-radius:16px; background:var(--panel); color:var(--ink); padding:22px 24px; max-width:min(640px, 92vw); box-shadow:var(--shadow-lg); }
 dialog::backdrop { background:rgb(10 12 20 / .45); backdrop-filter:blur(3px); }
@@ -99,3 +99,8 @@ button.primary:hover:not(:disabled) { background:var(--accent); filter:brightnes
 .donate-btn { background:transparent; border-color:color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .toast { border-radius:6px; }
 @media (prefers-color-scheme: dark) { .brand img { filter: invert(1) hue-rotate(180deg) brightness(1.1); } }
+/* Filled red surfaces (primary buttons, error toasts) use a deeper red in dark mode so white text stays readable */
+:root { --accent-fill:#e03e3e; }
+@media (prefers-color-scheme: dark) { :root { --accent-fill:#c93636; } }
+button.primary, button.primary:hover:not(:disabled) { background:var(--accent-fill); color:#fff; }
+.toast.error { background:var(--accent-fill); color:#fff; }

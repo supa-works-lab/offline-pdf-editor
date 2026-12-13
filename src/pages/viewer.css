@@ -235,6 +235,8 @@ button.glass.is-default { background:transparent; border-color:var(--accent); co
 .sc-amt.suggested { box-shadow:none; background:var(--accent-soft); }
 .tp-note { background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:6px; }
 .tools-panel { box-shadow:none; }
-.redact-bar { background:var(--ink); }
-#modeBar { background:var(--ink); }
 .hero-art .art { color:var(--ink); }
+/* Tool bars (edit mode, redaction): text colour follows the theme so dark mode stays readable */
+.redact-bar, #modeBar { background:var(--ink); color:var(--bg); }
+.redact-bar button:not(.primary) { background:transparent; color:var(--bg); border-color:color-mix(in srgb, var(--bg) 35%, transparent); }
+.redact-bar button:not(.primary):hover:not(:disabled) { background:color-mix(in srgb, var(--bg) 12%, transparent); }
