@@ -128,7 +128,7 @@ function scheduleDraft() {
   clearTimeout(draftTimer);
   draftTimer = setTimeout(async () => {
     if (!state.pdf || !state.dirty) return;
-    try { await saveDraft(state.draftId, await state.pdf.saveDocument(), { name: state.name, edited: true }); } catch {}
+    try { await saveDraft(state.draftId, await docBytes(), { name: state.name, edited: true }); } catch {}
   }, 4000);
 }
 async function pruneDrafts() {
@@ -439,7 +439,7 @@ async function save() {
   btn.disabled = true;
   try {
     if (state.mode !== ET.NONE) await setMode(ET.NONE); // commit any editor that is still open
-    let bytes = await state.pdf.saveDocument();
+    let bytes = await docBytes();
     let suffix = '';
     const redacted = hasMarks();
     if (redacted) {
@@ -512,9 +512,14 @@ if (window.parent === window) renderDefaultCta();
 // In-editor tools: every change rewrites the open PDF and reloads it in place.
 // =====================================================================
 const busy = (on, text = 'Working…') => { $('#busy').hidden = !on; $('#busyText').textContent = text; };
+/** The open document as bytes, including form fields and annotations. pdf.js only needs to
+ *  re-save when its annotation storage holds changes; otherwise the loaded bytes are current. */
+async function docBytes() {
+  return new Uint8Array(state.pdf.annotationStorage.size > 0 ? await state.pdf.saveDocument() : await state.pdf.getData());
+}
 async function currentBytes() {
   if (state.mode !== ET.NONE) await setMode(ET.NONE); // commit any open annotation editor
-  return state.dirty ? new Uint8Array(await state.pdf.saveDocument()) : state.bytes.slice();
+  return state.dirty ? docBytes() : state.bytes.slice();
 }
 /** Apply fn(bytes) -> newBytes to the open document, keep an undo step, reload at the same spot. */
 async function applyChange(label, fn, { keepMode = true } = {}) {

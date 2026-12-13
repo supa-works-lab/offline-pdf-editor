@@ -102,12 +102,12 @@ const extId = new URL(swTarget.url()).host;
 const browserCdp = await browser.target().createCDPSession();
 await browserCdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl, eventsEnabled: true });
 const extUrl = (p) => `chrome-extension://${extId}/${p}`;
-const consoleErrors = [];
+const consoleErrors = [], consoleWarnings = [];
 const externalRequests = [];
 
 async function newPage(url) {
   const page = await browser.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${url}: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${url}: ${m.text()}`); else if (m.type() === 'warn' || m.type() === 'warning') consoleWarnings.push(`${url}: ${m.text()}`); });
   page.on('pageerror', (e) => consoleErrors.push(`${url}: ${e.message}`));
   page.on('request', (r) => { const u = r.url(); if (!/^(chrome-extension|chrome|blob|data):/.test(u) && !u.startsWith('http://localhost:876')) externalRequests.push(u); });
   if (url) await page.goto(url);
@@ -559,6 +559,8 @@ try {
   console.error(e);
   check('test run completed', false, e.message);
 } finally {
+  const ours = consoleWarnings.filter((w) => /saveDocument called|annotationStorage/.test(w));
+  check('no pdf.js misuse warnings in the console', !ours.length, ours[0]);
   const relevant = consoleErrors.filter((e) => !/favicon|Failed to load resource.*404/.test(e));
   if (relevant.length) console.log('Console errors:\n  ' + relevant.slice(0, 20).join('\n  '));
   await browser.close();
