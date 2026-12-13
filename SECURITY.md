@@ -21,7 +21,8 @@ The only code that runs outside the extension's own pages. It runs only in tabs 
 
 - All engines (MuPDF's WebAssembly build, pdf.js, pdf-lib, Tesseract.js with its English model, fflate) are bundled in the package; `THIRD_PARTY_LICENSES.txt` lists them. Nothing is downloaded at runtime. MuPDF is loaded from the extension's own files by the PDF worker, which is covered by the same CSP.
 - There are no licence keys, accounts or activation. No phone-home, no telemetry.
-- **No `chrome.storage.sync`, no `externally_connectable`.** Nothing is synced through the user's Google account, and no website can send messages to the extension. Settings, saved signatures and drafts stay in `chrome.storage.local` and the Origin Private File System on the device.
+- **What `chrome.storage.sync` holds.** Only usage counts (`usage`): install date, last-used date, number of days used, number of files opened and a count per tool. No file names, page content, signatures or drafts. Chrome syncs it only if the user has Chrome Sync on, through their own Google account, like any extension setting; the extension itself sends it nowhere. Users can see and reset it in Settings → Your usage. Settings, signatures and drafts stay in `chrome.storage.local` and the Origin Private File System on the device.
+- **No `externally_connectable`.** No website can send messages to the extension.
 - The full source code is public under the AGPL-3.0, so all of the above can be checked line by line.
 - Every page shows a live network indicator ("Network: 0 external") with a log of any request that left the device or was blocked.
 - The end-to-end suite (`npm test`) records every request made by every page during a full run of all features (including MuPDF redaction, passwords and clean-up) and fails if any goes to an outside host.

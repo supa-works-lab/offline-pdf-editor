@@ -63,7 +63,9 @@ import y0 from 'lucide-static/icons/eye.svg';
 import y1 from 'lucide-static/icons/info.svg';
 import y2 from 'lucide-static/icons/tag.svg';
 import y3 from 'lucide-static/icons/file-image.svg';
+import y4 from 'lucide-static/icons/activity.svg';
 const ICONS = {
+  'activity': y4,
   'eye': y0,
   'info': y1,
   'tag': y2,

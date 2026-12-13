@@ -10,6 +10,8 @@ import { runOp } from '../lib/pdfops.js';
 import { parseRanges } from '../lib/ui.js';
 import { zipSync } from 'fflate';
 import { toolDialog } from './tooldialog.js';
+import { noteActive, noteFileOpened, noteToolUsed } from '../lib/usage.js';
+noteActive();
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 applyIcons();
@@ -80,7 +82,7 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     updateUndo();
     updateProtection();
     if (state.openToolsAfterLoad) { state.openToolsAfterLoad = false; $('#toolsPanel').hidden = false; }
-    if (persist) { saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {}); }
+    if (persist) { saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {}); noteFileOpened(); }
   } catch (e) {
     console.error(e);
     toast('Could not open this file: ' + (e.message || e), 'error', 6000);
@@ -917,7 +919,7 @@ function pdfDate(v) {
   const d = new Date(Date.UTC(+m[1], (+m[2] || 1) - 1, +m[3] || 1, +m[4] || 0, +m[5] || 0));
   return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: m[4] ? 'short' : undefined });
 }
-$$('#toolsPanel [data-tool]').forEach((b) => b.addEventListener('click', () => TOOLS[b.dataset.tool]()));
+$$('#toolsPanel [data-tool]').forEach((b) => b.addEventListener('click', () => { noteToolUsed(b.dataset.tool); TOOLS[b.dataset.tool](); }));
 
 // ---------- organise dialog ----------
 let org = [];

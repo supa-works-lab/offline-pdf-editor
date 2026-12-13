@@ -198,7 +198,12 @@ try {
   { const l = await newPage(extUrl('viewer.html')); await sleep(600);
     check('no donation button or card on the start screen', !(await l.$('[data-donate], #supportCard, .support-card')) && !/donat/i.test(await l.evaluate(() => document.body.innerText)));
     const st = await l.evaluate(async () => ({ local: await chrome.storage.local.get(null), sync: await chrome.storage.sync.get(null) }));
-    check('no reminder state stored, nothing in chrome.storage.sync', !Object.keys(st.sync).length && !['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken'].some((k) => k in st.local), JSON.stringify(st));
+    check('no donation state stored; only usage counts in chrome.storage.sync', Object.keys(st.sync).join() === 'usage' && !['supportSnoozedAt', 'supporterToken'].some((k) => k in st.local), JSON.stringify(Object.keys(st.sync)));
+    const u = st.sync.usage || {};
+    check('usage: install date, active day and files opened counted, no file names', u.installedAt > Date.now() - 36e5 && u.activeDays === 1 && u.opens >= 2 && !/\.pdf/i.test(JSON.stringify(u)), JSON.stringify(u));
+    await l.evaluate(() => chrome.storage.local.remove('usage')); // reinstall: local copy gone, synced copy remains
+    await opt.reload(); await sleep(600);
+    check('usage survives a reinstall via chrome.storage.sync and shows in Settings', new RegExp(`Files opened${u.opens}`).test(await opt.$eval('#usageStats', (e) => e.textContent)), await opt.$eval('#usageStats', (e) => e.textContent));
     await l.close(); }
   await v.bringToFront();
 
@@ -495,6 +500,8 @@ try {
   check('web pages cannot message the extension', await other.evaluate((ext) => typeof chrome === 'undefined' || !chrome.runtime?.sendMessage, extId));
   await other.close(); await v3.close();
 
+  const ut = (await opt.evaluate(() => chrome.storage.sync.get('usage'))).usage?.tools || {};
+  check('usage: tools panel use is counted', ut.split >= 1 && ut.compress >= 1 && ut.protect >= 1, JSON.stringify(ut));
   // ---------- network ----------
   check('no external network requests', externalRequests.length === 0, externalRequests.join(', '));
   check('network indicator reads 0', /0 external/.test(await v.$eval('#netlog', (e) => e.textContent)));

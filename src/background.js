@@ -1,12 +1,15 @@
+import { ensureInstalledAt } from './lib/usage.js';
+
 // Service worker: opens the viewer, and (only if the user opts in) registers the PDF takeover script.
 const TAKEOVER_ID = 'offlinepdf-takeover';
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') }));
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  await ensureInstalledAt(); // usage statistics on the user's own profile (see lib/usage.js)
   // Earlier development builds kept donation-reminder state; the extension is now simply free.
-  chrome.storage.sync.remove(['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken']).catch(() => {});
-  chrome.storage.local.remove(['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken']).catch(() => {});
+  chrome.storage.sync.remove(['supportSnoozedAt', 'supporterToken']).catch(() => {});
+  chrome.storage.local.remove(['supportSnoozedAt', 'supporterToken']).catch(() => {});
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html?welcome=1') });
   await syncTakeover();
 });

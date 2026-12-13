@@ -100,3 +100,5 @@ button.primary:hover:not(:disabled) { background:var(--accent); filter:brightnes
 @media (prefers-color-scheme: dark) { :root { --accent-fill:#c93636; } }
 button.primary, button.primary:hover:not(:disabled) { background:var(--accent-fill); color:#fff; }
 .toast.error { background:var(--accent-fill); color:#fff; }
+dl.stats { display:grid; grid-template-columns:max-content 1fr; gap:6px 18px; margin:10px 0 14px; font-size:13.5px; }
+dl.stats dt { color:var(--muted); } dl.stats dd { margin:0; }

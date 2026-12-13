@@ -45,9 +45,15 @@
   </section>
   <section>
     <h2 data-icon="hard-drive">Data stored on this device</h2>
-    <p class="muted">Recent files and drafts are kept in the browser's private file storage for this extension; saved signatures in extension storage. Neither is synced.</p>
+    <p class="muted">Recent files and drafts are kept in the browser's private file storage for this extension; saved signatures in extension storage. Neither is synced. Only the usage counts below are synced, through your own Chrome profile.</p>
     <div style="display:flex;gap:8px"><button id="clearDrafts">Delete recent files and drafts</button><button id="clearSigs">Delete saved signatures</button></div>
     <div id="storageStatus" class="status muted"></div>
+  </section>
+  <section id="usage">
+    <h2 data-icon="activity">Your usage</h2>
+    <p class="muted">Simple counts kept in your Chrome profile: when the extension was installed, on how many days you used it, how many files you opened and which tools you used. No file names or document content. If Chrome Sync is on, Chrome keeps them in step across your own computers. The extension never sends them anywhere.</p>
+    <dl id="usageStats" class="stats"></dl>
+    <div style="display:flex;gap:8px"><button id="resetUsage">Reset statistics</button></div>
   </section>
   <section id="about">
     <h2 data-icon="sparkles">About</h2>
