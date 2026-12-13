@@ -1,4 +1,4 @@
-// Repository branding: README wordmarks (light and dark) and a 500x500 avatar, from the line logo.
+// Repository branding: README wordmarks (light and dark) and a 500x500 product icon, from the line logo.
 //   node scripts/brand-images.mjs [outdir]   (default docs/assets)
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -18,5 +18,5 @@ for (const [name, ink, red, bg] of [['wordmark-light', '#37352f', '#e03e3e', 'tr
 await p.setViewport({ width: 500, height: 500, deviceScaleFactor: 1 });
 // Avatar: logo centred on white with room to spare, so GitHub's circular crop never cuts it.
 await p.setContent(`<html><body style="margin:0;background:#fff;width:500px;height:500px;display:grid;place-items:center">${logo.replace('width="26" height="26"', 'width="300" height="300" style="margin-left:-8px"')}</body></html>`);
-await p.screenshot({ path: out + '/avatar-500.png', clip: { x: 0, y: 0, width: 500, height: 500 } });
+await p.screenshot({ path: out + '/product-icon-500.png', clip: { x: 0, y: 0, width: 500, height: 500 } });
 await br.close();
