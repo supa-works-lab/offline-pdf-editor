@@ -310,6 +310,16 @@ try {
   await v.click('dialog[data-dialog=extract] .td-ok');
   const exP = await waitDownload(/text-pages-1_3\.pdf$/);
   check('extract chosen pages', (await pdfText(exP)).num === 2);
+  // recent files: a draft saved right after an in-place edit must reopen (it used to be saved empty)
+  await v.evaluate(() => { PDFViewerApplication.pdfViewer.currentPageNumber = 1; });
+  await v.click('[data-tool="rotAll"]'); await settle(); await sleep(800);
+  const rv = await newPage(extUrl('viewer.html'));
+  await rv.waitForSelector('#recent .item', { timeout: 10000 });
+  await rv.$eval('#recent .item', (e) => e.click());
+  await rv.waitForFunction(() => PDFViewerApplication.pdfViewer.pdfDocument, { timeout: 15000 }).catch(() => {});
+  const rc = await rv.evaluate(async () => !PDFViewerApplication.pdfViewer.pdfDocument ? { error: document.querySelector(".toast")?.textContent } : ({ n: PDFViewerApplication.pdfViewer.pdfDocument.numPages, rot: (await PDFViewerApplication.pdfViewer.pdfDocument.getPage(2)).rotate }));
+  check('reopen a recent file after an edit', rc.n === 3 && rc.rot === 90, JSON.stringify(rc));
+  await rv.close().catch(() => {}); await v.bringToFront();
 
   await upload(v, '#dz', files.photo);
   await v.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });

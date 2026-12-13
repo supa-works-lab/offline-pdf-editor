@@ -62,7 +62,9 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
         return openBytes(bytes, name, { draftId, persist, keepView, dirty, protection: state.protection });
       }
     }
-    const pdf = await loadPdf(bytes).promise;
+    // Give pdf.js its own copy: it transfers the buffer to its worker, which would leave the
+    // caller's array empty (that emptied recent-file drafts saved right after an edit).
+    const pdf = await loadPdf(bytes.slice()).promise;
     state.pdf = pdf; state.name = name; state.redactions.clear(); state.dirty = dirty; state.bytes = copy;
     state.textCache = new Map();
     pdfViewer.setDocument(pdf);
@@ -134,14 +136,24 @@ async function pruneDrafts() {
   for (const d of list.slice(20)) await deleteDraft(d.id);
 }
 async function showRecent() {
-  const list = await listDrafts().catch(() => []);
+  let list = await listDrafts().catch(() => []);
+  // Drafts written empty by an earlier bug cannot be opened: drop them quietly.
+  for (const d of list.filter((x) => !x.size)) deleteDraft(d.id).catch(() => {});
+  list = list.filter((x) => x.size > 0);
   const box = $('#recent');
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = '<h4>Recent on this device</h4><div class="list">' + list.slice(0, 6).map((d) => `<div class="item" data-id="${d.id}"><span class="doc-ic">${icon(d.edited ? 'file-pen' : 'file-text')}</span><span class="meta"><div class="name">${escapeHtml(d.name)}</div><div class="sub">${d.edited ? 'Edited · ' : ''}${fmtBytes(d.size)} · ${new Date(d.savedAt).toLocaleDateString()}</div></span><button title="Forget this file">${icon('x')}</button></div>`).join('') + '</div>';
   $$('.item', box).forEach((el) => el.addEventListener('click', async (e) => {
     if (e.target.closest('button')) { e.stopPropagation(); await deleteDraft(el.dataset.id); return showRecent(); }
-    const { bytes, meta } = await loadDraft(el.dataset.id);
-    openBytes(bytes, meta.name, { draftId: meta.id, persist: false });
+    try {
+      const { bytes, meta } = await loadDraft(el.dataset.id);
+      if (!bytes.byteLength) throw new Error('empty');
+      openBytes(bytes, meta.name, { draftId: meta.id, persist: false });
+    } catch {
+      await deleteDraft(el.dataset.id);
+      toast('That copy is no longer available on this device. Open the original file again.', 'error', 6000);
+      showRecent();
+    }
   }));
 }
 
