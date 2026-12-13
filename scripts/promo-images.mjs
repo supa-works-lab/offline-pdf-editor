@@ -49,9 +49,20 @@ const small = `<html><head><style>${css}</style></head><body style="width:440px;
 <div style="position:absolute;left:200px;top:40px;width:240px">${art}</div>
 </body></html>`;
 
+const social = `<html><head><style>${css}</style></head><body style="width:1280px;height:640px">
+<div style="position:absolute;left:80px;top:118px;width:640px">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:30px"><img src="${logo}" style="width:44px;height:44px"><span style="font-size:22px;font-weight:700">Offline <span style="color:${RED}">PDF</span> Editor</span></div>
+  <div style="font-size:58px;line-height:1.07;font-weight:750;letter-spacing:-.03em">Edit PDFs <span class="hl">without</span><br><span class="hl">uploading</span> them.</div>
+  <div style="font-size:20px;color:${MUTED};margin-top:20px;line-height:1.45">A free, open-source Chrome extension. Edit, sign, redact,<br>OCR and password-protect, 100% on your device.</div>
+  <div style="display:flex;gap:10px;margin-top:30px">${chip(I.device, '0 uploads', 16)}${chip(I.wifi, 'Works offline', 16)}${chip(I.eye, 'No tracking', 16)}${chip(I.code, 'AGPL-3.0', 16)}</div>
+</div>
+<div style="position:absolute;left:740px;top:120px;width:480px">${art}</div>
+<div style="position:absolute;left:80px;right:80px;bottom:56px;border-top:1.5px solid ${LINE};padding-top:16px;font-size:15px;color:${MUTED};display:flex;justify-content:space-between"><span>github.com/supa-works-lab/offline-pdf-editor</span><span>Manifest V3 · MuPDF · pdf.js · Tesseract</span></div>
+</body></html>`;
+
 const br = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
 const p = await br.newPage();
-for (const [html, w, h, name] of [[marquee, 1400, 560, 'promo-marquee-1400x560.png'], [small, 440, 280, 'promo-small-440x280.png']]) {
+for (const [html, w, h, name] of [[marquee, 1400, 560, 'promo-marquee-1400x560.png'], [small, 440, 280, 'promo-small-440x280.png'], [social, 1280, 640, 'github-social-1280x640.png']]) {
   await p.setViewport({ width: w, height: h });
   await p.setContent(html, { waitUntil: 'load' });
   await new Promise((r) => setTimeout(r, 400));

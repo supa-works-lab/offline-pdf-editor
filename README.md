@@ -1,3 +1,12 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.png">
+    <img src="docs/assets/wordmark-light.png" alt="Offline PDF Editor" width="440">
+  </picture>
+</p>
+
+<p align="center">Edit PDFs without uploading them. A free, open-source Chrome extension that works 100% on your device.</p>
+
 # Offline PDF Editor
 
 A Chrome extension (Manifest V3) that views, edits, annotates, fills, signs, merges, splits, compresses, OCRs, redacts and password-protects PDFs **entirely on the user's device**. No document, page or byte is uploaded anywhere.
@@ -58,7 +67,7 @@ src/lib/muops.js           MuPDF operations: redaction, protect/unlock, clean-up
 src/lib/contentedit.js     content-stream tokenizer/interpreter for text and image editing
 src/lib/raster.js          rendering-based operations (to images, OCR, image extraction)
 src/lib/netlog.js          in-app network log
-scripts/                   icons, store images and store packaging
+scripts/                   icons, store and repository images, store packaging
 test/unit-*.mjs            unit tests: text/image editing, MuPDF operations, a Chrome-generated PDF
 test/e2e.mjs               end-to-end checks in headless Chrome
 test/screens.mjs           screenshots of the start screen, viewer and tools
