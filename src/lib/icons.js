@@ -59,7 +59,15 @@ import x4 from 'lucide-static/icons/file-plus.svg';
 import x5 from 'lucide-static/icons/file-output.svg';
 import x6 from 'lucide-static/icons/layout-grid.svg';
 import x7 from 'lucide-static/icons/eraser.svg';
+import y0 from 'lucide-static/icons/eye.svg';
+import y1 from 'lucide-static/icons/info.svg';
+import y2 from 'lucide-static/icons/tag.svg';
+import y3 from 'lucide-static/icons/file-image.svg';
 const ICONS = {
+  'eye': y0,
+  'info': y1,
+  'tag': y2,
+  'file-image': y3,
   'move': x0,
   'panel-right': x1,
   'undo-2': x2,

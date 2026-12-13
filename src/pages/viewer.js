@@ -10,6 +10,7 @@ import { ocrPdf, pdfToImages, extractImages } from '../lib/raster.js';
 import { runOp } from '../lib/pdfops.js';
 import { parseRanges } from '../lib/ui.js';
 import { zipSync } from 'fflate';
+import { toolDialog } from './tooldialog.js';
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 applyIcons();
@@ -155,6 +156,7 @@ eventBus.on('pagesinit', () => {
 });
 eventBus.on('pagechanging', ({ pageNumber }) => {
   $('#pageNum').value = pageNumber;
+  $('#tpPageNo').textContent = pageNumber;
   $$('.thumb').forEach((t, i) => t.classList.toggle('current', i + 1 === pageNumber));
   $$('.thumb')[pageNumber - 1]?.scrollIntoView({ block: 'nearest' });
 });
@@ -352,14 +354,14 @@ $('#btnRedact').onclick = async () => {
   if (state.redacting) return exitRedact();
   exitCustom();
   await setMode(ET.NONE);
-  state.redacting = true;
+  state.redacting = true; $('#toolsPanel [data-tool=redact]')?.classList.add('on');
   document.body.classList.add('redacting');
   $('#btnRedact').classList.add('active');
   $('#redactBar').hidden = false;
   pdfViewer._pages.forEach((pv, i) => attachRedactLayer(pv.div, i));
 };
 function exitRedact() {
-  state.redacting = false;
+  state.redacting = false; $('#toolsPanel [data-tool=redact]')?.classList.remove('on');
   document.body.classList.remove('redacting');
   $('#btnRedact').classList.remove('active');
   $('#redactBar').hidden = true;
@@ -527,9 +529,9 @@ async function applyChange(label, fn, { keepMode = true } = {}) {
   } finally { busy(false); }
 }
 function updateProtection() {
-  const p = state.protection, box = $('#tpPwState');
-  box.hidden = !p;
-  if (p) box.querySelector('span').textContent = p.userPassword ? (p.inherited ? 'Opened with a password. It is kept when you save.' : 'Saved with a password.') : 'This file has usage restrictions. They are kept when you save.';
+  const p = state.protection, el = $('#tpPwSummary');
+  el.textContent = !p ? 'Off' : p.userPassword ? (p.inherited ? 'On · kept from the original file' : 'On · AES-256 when you save') : 'Usage restrictions only';
+  el.closest('.tp-item').classList.toggle('on', !!p);
 }
 function updateUndo() {
   const last = state.history[state.history.length - 1];
@@ -570,22 +572,103 @@ const TOOLS = {
     inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
       const other = new Uint8Array(await f.arrayBuffer());
-      const at = cur() + 1;
-      applyChange(`Insert ${f.name}`, (b) => runOp('insertPdf', { bytes: b, other, at }));
+      let n = '?';
+      try { const d = await loadPdf(other.slice()).promise; n = d.numPages; await d.loadingTask.destroy(); } catch {}
+      const here = cur() + 1, total = state.pdf.numPages;
+      const at = await toolDialog({
+        id: 'insert', title: 'Insert a PDF', icon: 'file-plus', ok: 'Insert pages',
+        intro: `“${f.name}” has ${n} page${n === 1 ? '' : 's'}. Where should they go?`,
+        body: `<div class="td-options">
+          ${opt('tdAt', '0', 'At the start', 'Before page 1')}
+          ${opt('tdAt', String(here), `After page ${here}`, 'The page you are on', true)}
+          ${opt('tdAt', String(total), 'At the end', `After page ${total}`)}
+        </div>`,
+        submit: (d) => +d.querySelector('[name=tdAt]:checked').value,
+      });
+      if (at !== null) applyChange(`Insert ${f.name}`, (b) => runOp('insertPdf', { bytes: b, other, at }));
     };
     inp.click();
   },
   extract: async () => {
+    const n = state.pdf.numPages, sel = new Set([cur()]);
+    const r = await toolDialog({
+      id: 'extract', title: 'Extract pages', icon: 'file-output', wide: true, ok: 'Download PDF',
+      intro: 'Pick pages by clicking them, or type page numbers. They are saved as a new PDF.',
+      body: `<div class="td-pick"><input id="tdRanges" type="text" placeholder="Pages, e.g. 1-3, 5" autocomplete="off">
+          <div class="td-chips"><button type="button" data-pick="all">All</button><button type="button" data-pick="none">None</button><button type="button" data-pick="odd">Odd</button><button type="button" data-pick="even">Even</button></div></div>
+        <div class="td-thumbs" id="tdThumbs"></div>
+        <label class="td-check"><input type="checkbox" id="tdRemove"> Also remove these pages from this PDF</label>`,
+      setup: (d, api) => {
+        const input = d.querySelector('#tdRanges'), rm = d.querySelector('#tdRemove');
+        const sync = (fromInput) => {
+          if (!fromInput) input.value = toRanges([...sel]);
+          d.querySelectorAll('.td-thumb').forEach((t) => t.classList.toggle('sel', sel.has(+t.dataset.i)));
+          api.summary(`${sel.size} of ${n} page${n === 1 ? '' : 's'} selected`);
+          api.ready(sel.size > 0 && !(rm.checked && sel.size === n));
+          if (rm.checked && sel.size === n) api.error('Keep at least one page in this PDF, or untick “Also remove”.');
+        };
+        input.addEventListener('input', () => {
+          sel.clear();
+          try { if (input.value.trim()) parseRanges(input.value, n).forEach((i) => sel.add(i)); } catch {}
+          sync(true);
+        });
+        rm.addEventListener('change', () => sync(true));
+        d.querySelector('.td-chips').onclick = (e) => {
+          const k = e.target.closest('[data-pick]')?.dataset.pick; if (!k) return;
+          sel.clear();
+          for (let i = 0; i < n; i++) if (k === 'all' || (k === 'odd' && i % 2 === 0) || (k === 'even' && i % 2 === 1)) sel.add(i);
+          sync();
+        };
+        let last = null;
+        pageThumbs(d.querySelector('#tdThumbs'), (i, e) => {
+          if (e.shiftKey && last !== null) { const [a, b] = [Math.min(last, i), Math.max(last, i)]; for (let k = a; k <= b; k++) sel.add(k); }
+          else if (sel.has(i)) sel.delete(i); else sel.add(i);
+          last = i; sync();
+        }, () => sync());
+        sync();
+      },
+      submit: (d) => ({ idx: [...sel].sort((a, b) => a - b), remove: d.querySelector('#tdRemove').checked }),
+    });
+    if (!r) return;
     try {
-      const idx = parseRanges($('#tpRanges').value || String(cur() + 1), state.pdf.numPages);
       busy(true, 'Extracting pages…');
-      const [out] = await runOp('split', { bytes: await currentBytes(), groups: [idx] });
-      downloadBlob(out, baseName(state.name) + '-pages.pdf');
-    } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
+      const [out] = await runOp('split', { bytes: await currentBytes(), groups: [r.idx] });
+      downloadBlob(out, `${baseName(state.name)}-pages-${toRanges(r.idx).replace(/[ ,]+/g, '_')}.pdf`);
+    } catch (e) { toast(e.message, 'error'); return; } finally { busy(false); }
+    if (r.remove) { const drop = new Set(r.idx); applyChange(`Remove ${r.idx.length} page${r.idx.length > 1 ? 's' : ''}`, (b) => runOp('reorderPages', { bytes: b, order: allPages().filter((p) => !drop.has(p.index)) })); }
   },
   split: async () => {
-    const k = Math.max(1, +$('#tpSplitN').value || 1), n = state.pdf.numPages, groups = [];
-    for (let i = 0; i < n; i += k) groups.push([...Array(Math.min(k, n - i)).keys()].map((j) => i + j));
+    const n = state.pdf.numPages;
+    const groupsFor = (d) => {
+      const mode = d.querySelector('[name=tdMode]:checked').value, groups = [];
+      if (mode === 'each') for (let i = 0; i < n; i++) groups.push([i]);
+      else if (mode === 'every') {
+        const k = Math.floor(+d.querySelector('#tdEvery').value);
+        if (!(k >= 1)) throw new Error('Type how many pages each file should have.');
+        for (let i = 0; i < n; i += k) groups.push([...Array(Math.min(k, n - i)).keys()].map((j) => i + j));
+      } else {
+        const parts = d.querySelector('#tdGroups').value.split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+        if (!parts.length) throw new Error('Type the page ranges, one file per range, e.g. 1-3, 4-8.');
+        for (const p of parts) groups.push(parseRanges(p, n));
+      }
+      return groups;
+    };
+    const groups = await toolDialog({
+      id: 'split', title: 'Split into several PDFs', icon: 'scissors', ok: 'Split and download',
+      intro: `This PDF has ${n} page${n === 1 ? '' : 's'}. The parts download together as a ZIP.`,
+      body: `<div class="td-options">
+        ${opt('tdMode', 'each', 'One file per page', `${n} files`, true)}
+        ${opt('tdMode', 'every', 'Every few pages', `<span class="td-inline">Every <input id="tdEvery" type="number" min="1" max="${n}" value="2"> pages</span>`)}
+        ${opt('tdMode', 'ranges', 'By page ranges', '<input id="tdGroups" type="text" placeholder="e.g. 1-3, 4-6, 7" autocomplete="off">')}
+      </div>`,
+      setup: (d, api) => {
+        const upd = () => { try { const g = groupsFor(d); api.summary(`Creates ${g.length} file${g.length === 1 ? '' : 's'}`); api.ready(g.length > 0); } catch { api.summary(''); api.ready(false); } };
+        d.querySelectorAll('#tdEvery, #tdGroups').forEach((el) => el.addEventListener('focus', () => { el.closest('.td-opt').querySelector('input[type=radio]').checked = true; upd(); }));
+        d.addEventListener('input', upd); d.addEventListener('change', upd); upd();
+      },
+      submit: groupsFor,
+    });
+    if (!groups) return;
     busy(true, 'Splitting…');
     try {
       const outs = await runOp('split', { bytes: await currentBytes(), groups });
@@ -598,12 +681,37 @@ const TOOLS = {
   edittext: () => toggleCustom('edittext'),
   images: () => toggleCustom('images'),
   redact: () => $('#btnRedact').click(),
-  protect: () => {
-    const pw = $('#tpPw').value;
-    if (!pw) return toast('Type a password first.', 'error');
-    if (/[,=]/.test(pw)) return toast('Passwords cannot contain commas or equals signs.', 'error');
-    state.protection = { userPassword: pw, permissions: { copy: !$('#tpNoCopy').checked, print: !$('#tpNoPrint').checked } };
-    $('#tpPw').value = '';
+  protect: async () => {
+    const p = state.protection;
+    const status = !p ? '' : `<div class="td-note">${icon('lock')}<span>${p.userPassword ? (p.inherited ? 'This file was opened with a password. It is kept when you save.' : 'A password is set. It is applied when you save or download.') : 'This file has usage restrictions. They are kept when you save.'}</span><button type="button" class="ghost" data-act="unprotect">${icon('lock-open')}Remove</button></div>`;
+    const r = await toolDialog({
+      id: 'protect', title: 'Password protection', icon: 'lock', ok: p ? 'Change password' : 'Set password',
+      intro: 'The file is encrypted with AES-256 when you save. Nobody, including us, can open it without the password.',
+      body: `${status}
+        <label class="td-field"><span>Password</span><span class="td-pw"><input id="tdPw" type="password" autocomplete="new-password" autofocus><button type="button" class="ghost icon-only" data-act="show" title="Show password">${icon('eye')}</button></span></label>
+        <div class="td-meter"><i></i><span class="muted small"></span></div>
+        <label class="td-field"><span>Repeat password</span><input id="tdPw2" type="password" autocomplete="new-password"></label>
+        <fieldset class="td-perms"><legend>When opened, also</legend>
+          <label class="td-check"><input type="checkbox" id="tdNoCopy" ${p?.permissions?.copy === false ? 'checked' : ''}> Block copying text and images</label>
+          <label class="td-check"><input type="checkbox" id="tdNoPrint" ${p?.permissions?.print === false ? 'checked' : ''}> Block printing</label>
+        </fieldset>
+        <p class="muted small">Write the password down. There is no way to recover it.</p>`,
+      setup: (d, api) => {
+        const a = d.querySelector('#tdPw'), b = d.querySelector('#tdPw2'), m = d.querySelector('.td-meter');
+        d.querySelector('[data-act=show]').onclick = () => { const t = a.type === 'password' ? 'text' : 'password'; a.type = b.type = t; };
+        d.querySelector('[data-act=unprotect]')?.addEventListener('click', () => { TOOLS.unprotect(); d.close(); });
+        const upd = () => {
+          const s = pwStrength(a.value);
+          m.dataset.s = s.score; m.querySelector('span').textContent = a.value ? s.label : '';
+          api.ready(!!a.value && a.value === b.value && !/[,=]/.test(a.value));
+          api.summary(a.value && b.value && a.value !== b.value ? 'The passwords do not match' : /[,=]/.test(a.value) ? 'Commas and equals signs are not allowed' : '');
+        };
+        d.addEventListener('input', upd); upd();
+      },
+      submit: (d) => ({ pw: d.querySelector('#tdPw').value, copy: !d.querySelector('#tdNoCopy').checked, print: !d.querySelector('#tdNoPrint').checked }),
+    });
+    if (!r) return;
+    state.protection = { userPassword: r.pw, permissions: { copy: r.copy, print: r.print } };
     state.dirty = true;
     updateProtection();
     toast('Password set. It is applied (AES-256) when you save or download.', 'ok', 5000);
@@ -614,37 +722,187 @@ const TOOLS = {
     const out = await applyChange('Clean up', (b) => runOp('clean', { bytes: b }));
     if (out) toast(`Cleaned up: unused objects, duplicate resources and unused font glyphs removed (${fmtBytes(before)} → ${fmtBytes(out.byteLength)}).`, 'ok', 6000);
   },
-  metadata: () => applyChange('Remove metadata', async (b) => (await runOp('compress', { bytes: b, level: 'none', stripMetadata: true })).bytes),
+  metadata: async () => {
+    let info = {};
+    try { info = (await state.pdf.getMetadata()).info || {}; } catch {}
+    const rows = [['Title', info.Title], ['Author', info.Author], ['Subject', info.Subject], ['Keywords', info.Keywords], ['Created with', info.Creator], ['Produced by', info.Producer], ['Created', pdfDate(info.CreationDate)], ['Modified', pdfDate(info.ModDate)]].filter(([, v]) => v && String(v).trim());
+    const go = await toolDialog({
+      id: 'metadata', title: 'Document properties', icon: 'tag', ok: 'Remove all properties',
+      intro: 'Hidden details stored in the file. They travel with it when you share it.',
+      body: rows.length
+        ? `<table class="td-meta">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${escapeHtml(String(v))}</td></tr>`).join('')}</table>`
+        : '<p class="td-empty">No title, author or other properties are stored in this file. Removing still clears any hidden XMP metadata.</p>',
+      submit: () => true,
+    });
+    if (go) applyChange('Remove metadata', async (b) => (await runOp('compress', { bytes: b, level: 'none', stripMetadata: true })).bytes);
+  },
   compress: async () => {
     const before = (await currentBytes()).byteLength;
-    const out = await applyChange('Compress', async (b) => { const r = await runOp('compress', { bytes: b, level: $('#tpLevel').value }); if (!r.improved) { toast('This file is already well optimised.'); return null; } return r.bytes; });
+    const level = await toolDialog({
+      id: 'compress', title: 'Compress', icon: 'minimize-2', ok: 'Compress',
+      intro: `Current size: ${fmtBytes(before)}. Text and drawings stay sharp; only photos and scans are re-encoded.`,
+      body: `<div class="td-options">
+        ${opt('tdLevel', 'light', 'Light', 'Best quality. Small savings.')}
+        ${opt('tdLevel', 'balanced', 'Balanced', 'Good for email and sharing. Recommended.', true)}
+        ${opt('tdLevel', 'strong', 'Strong', 'Smallest file. Photos look softer.')}
+      </div>`,
+      submit: (d) => d.querySelector('[name=tdLevel]:checked').value,
+    });
+    if (!level) return;
+    const out = await applyChange('Compress', async (b) => { const r = await runOp('compress', { bytes: b, level }); if (!r.improved) { toast('This file is already well optimised.'); return null; } return r.bytes; });
     if (out) toast(`Compressed: ${fmtBytes(before)} → ${fmtBytes(out.byteLength)}`, 'ok', 5000);
   },
   ocr: async () => {
+    const o = await toolDialog({
+      id: 'ocr', title: 'Make searchable (OCR)', icon: 'scan-text', ok: 'Recognise text',
+      intro: 'Finds English text in scanned pages and adds an invisible, searchable text layer. The page looks the same.',
+      body: `<h5>Pages</h5><div class="td-options">
+          ${opt('tdOcrPages', 'missing', 'Only pages without text', 'Skips pages that already have text. Recommended.', true)}
+          ${opt('tdOcrPages', 'all', 'All pages', 'Also re-reads pages that have some text.')}
+        </div>
+        <h5>Accuracy</h5><div class="td-options row">
+          ${opt('tdOcrDpi', '200', 'Standard', 'Faster', true)}
+          ${opt('tdOcrDpi', '300', 'High', 'Small print, slower')}
+        </div>`,
+      submit: (d) => ({ skip: d.querySelector('[name=tdOcrPages]:checked').value === 'missing', dpi: +d.querySelector('[name=tdOcrDpi]:checked').value }),
+    });
+    if (!o) return;
     let words = 0;
-    await applyChange('OCR', async (b) => { const r = await ocrPdf(b, { skipPagesWithText: true }, (f, l) => busy(true, 'OCR: ' + l)); words = r.words; if (!r.pagesProcessed) { toast('Every page already has text.'); return null; } return r.bytes; });
+    await applyChange('OCR', async (b) => { const r = await ocrPdf(b, { skipPagesWithText: o.skip, dpi: o.dpi }, (f, l) => busy(true, 'OCR: ' + l)); words = r.words; if (!r.pagesProcessed) { toast('Every page already has text.'); return null; } return r.bytes; });
     if (words) toast(`Recognised ${words} words. The text is now searchable.`, 'ok');
   },
   extractImages: async () => {
-    busy(true, 'Extracting images…');
-    try {
-      const imgs = await extractImages(await currentBytes(), {}, (f, l) => busy(true, 'Extracting images: ' + l));
-      if (!imgs.length) return toast('This PDF has no embedded images.');
-      const b = baseName(state.name);
-      if (imgs.length === 1) downloadBlob(imgs[0].bytes, `${b}-${imgs[0].name}`, 'image/png');
-      else downloadBlob(zipFiles(imgs), `${b}-images.zip`, 'application/zip');
-      toast(`Extracted ${imgs.length} image${imgs.length > 1 ? 's' : ''}`, 'ok');
-    } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
+    const bytes = await currentBytes();
+    let imgs = [], urls = [];
+    const sel = new Set();
+    const picked = await toolDialog({
+      id: 'extractImages', title: 'Extract images', icon: 'image-down', wide: true, ok: 'Download',
+      intro: 'Every picture embedded in this PDF, at its original resolution. Untick the ones you do not need.',
+      body: `<div class="td-pick"><div class="td-chips"><button type="button" data-pick="all">Select all</button><button type="button" data-pick="none">Select none</button></div>
+          <label class="td-check"><input type="checkbox" id="tdSmall" checked> Hide small images (icons, lines)</label></div>
+        <div class="td-images" id="tdImages"><div class="td-loading"><span class="spinner"></span><span>Looking for images…</span></div></div>`,
+      setup: async (d, api) => {
+        api.ready(false);
+        const grid = d.querySelector('#tdImages'), small = d.querySelector('#tdSmall');
+        const isSmall = (im) => im.width < 100 || im.height < 100;
+        const visible = () => imgs.map((im, i) => i).filter((i) => !(small.checked && isSmall(imgs[i])));
+        const sync = () => {
+          const vis = new Set(visible());
+          grid.querySelectorAll('.td-img').forEach((c) => { const i = +c.dataset.i; c.hidden = !vis.has(i); c.classList.toggle('sel', sel.has(i)); c.querySelector('input').checked = sel.has(i); });
+          const chosen = [...sel].filter((i) => vis.has(i)), size = chosen.reduce((s, i) => s + imgs[i].bytes.byteLength, 0);
+          api.summary(imgs.length ? `${chosen.length} of ${vis.size} selected · ${fmtBytes(size)}${vis.size < imgs.length ? ` · ${imgs.length - vis.size} small hidden` : ''}` : '');
+          api.ready(chosen.length > 0, chosen.length > 1 ? `Download ${chosen.length} images (ZIP)` : chosen.length === 1 ? 'Download image' : 'Download');
+        };
+        try {
+          imgs = await extractImages(bytes, {}, (f, l) => { const t = grid.querySelector('.td-loading span:last-child'); if (t) t.textContent = 'Looking for images… ' + l; });
+        } catch (e) { api.error(e.message); return; }
+        if (!d.open) return;
+        if (!imgs.length) { grid.innerHTML = '<p class="td-empty">This PDF has no embedded images.</p>'; return; }
+        imgs.forEach((im, i) => { if (!isSmall(im)) sel.add(i); });
+        if (!sel.size) imgs.forEach((im, i) => sel.add(i)), small.checked = false;
+        grid.innerHTML = imgs.map((im, i) => `<label class="td-img" data-i="${i}"><span class="tw"><img alt=""></span><input type="checkbox"><span class="cap"><b>Page ${im.page}</b><span>${im.width}×${im.height} · ${fmtBytes(im.bytes.byteLength)}</span></span></label>`).join('');
+        grid.querySelectorAll('.td-img').forEach((c, i) => { const u = URL.createObjectURL(new Blob([imgs[i].bytes], { type: 'image/png' })); urls.push(u); c.querySelector('img').src = u; });
+        grid.addEventListener('change', (e) => { const c = e.target.closest('.td-img'); if (!c) return; const i = +c.dataset.i; if (e.target.checked) sel.add(i); else sel.delete(i); sync(); });
+        small.addEventListener('change', sync);
+        d.querySelector('.td-chips').onclick = (e) => { const k = e.target.closest('[data-pick]')?.dataset.pick; if (!k) return; sel.clear(); if (k === 'all') visible().forEach((i) => sel.add(i)); sync(); };
+        d.addEventListener('close', () => urls.forEach((u) => URL.revokeObjectURL(u)));
+        sync();
+      },
+      submit: (d) => { const small = d.querySelector('#tdSmall').checked; return [...sel].sort((a, b) => a - b).filter((i) => !(small && (imgs[i].width < 100 || imgs[i].height < 100))).map((i) => imgs[i]); },
+    });
+    if (!picked?.length) return;
+    const b = baseName(state.name);
+    if (picked.length === 1) downloadBlob(picked[0].bytes, `${b}-${picked[0].name}`, 'image/png');
+    else downloadBlob(zipFiles(picked), `${b}-images.zip`, 'application/zip');
+    toast(`Saved ${picked.length} image${picked.length > 1 ? 's' : ''}`, 'ok');
   },
   toImages: async () => {
+    const n = state.pdf.numPages;
+    const pagesFor = (d) => {
+      const w = d.querySelector('[name=tdWhich]:checked').value;
+      if (w === 'all') return [...Array(n).keys()];
+      if (w === 'cur') return [cur()];
+      const v = d.querySelector('#tdImgRanges').value;
+      if (!v.trim()) throw new Error('Type the pages, e.g. 1-3, 5.');
+      return parseRanges(v, n);
+    };
+    const o = await toolDialog({
+      id: 'toImages', title: 'Pages as images', icon: 'images', ok: 'Download',
+      intro: 'Each page becomes one picture. Several pages download as a ZIP.',
+      body: `<h5>Pages</h5><div class="td-options">
+          ${opt('tdWhich', 'all', 'All pages', `${n} image${n === 1 ? '' : 's'}`, true)}
+          ${opt('tdWhich', 'cur', 'Current page', `Page ${cur() + 1}`)}
+          ${opt('tdWhich', 'range', 'Choose pages', '<input id="tdImgRanges" type="text" placeholder="e.g. 1-3, 5" autocomplete="off">')}
+        </div>
+        <h5>Format</h5><div class="td-options row">
+          ${opt('tdFmt', 'image/png', 'PNG', 'Sharp text, larger', true)}
+          ${opt('tdFmt', 'image/jpeg', 'JPEG', 'Smaller, for photos')}
+        </div>
+        <h5>Resolution</h5><div class="td-options row">
+          ${opt('tdDpi', '72', 'Screen', '72 dpi')}
+          ${opt('tdDpi', '150', 'Standard', '150 dpi', true)}
+          ${opt('tdDpi', '300', 'Print', '300 dpi')}
+        </div>`,
+      setup: (d, api) => {
+        const r = d.querySelector('#tdImgRanges');
+        r.addEventListener('focus', () => { r.closest('.td-opt').querySelector('input[type=radio]').checked = true; upd(); });
+        const upd = () => { try { const p = pagesFor(d); api.summary(`${p.length} image${p.length === 1 ? '' : 's'}`); api.ready(p.length > 0); } catch { api.summary(''); api.ready(false); } };
+        d.addEventListener('input', upd); d.addEventListener('change', upd); upd();
+      },
+      submit: (d) => ({ pages: pagesFor(d), format: d.querySelector('[name=tdFmt]:checked').value, dpi: +d.querySelector('[name=tdDpi]:checked').value }),
+    });
+    if (!o) return;
     busy(true, 'Rendering pages…');
     try {
-      const files = await pdfToImages(await currentBytes(), { dpi: 150, baseName: baseName(state.name) }, (f, l) => busy(true, 'Rendering: ' + l));
-      if (files.length === 1) downloadBlob(files[0].bytes, files[0].name, 'image/png');
+      const files = await pdfToImages(await currentBytes(), { dpi: o.dpi, format: o.format, pages: o.pages, baseName: baseName(state.name) }, (f, l) => busy(true, 'Rendering: ' + l));
+      if (files.length === 1) downloadBlob(files[0].bytes, files[0].name, o.format);
       else downloadBlob(zipFiles(files), baseName(state.name) + '-pages.zip', 'application/zip');
     } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
   },
 };
+
+// ---------- helpers for the tool dialogs ----------
+/** A radio option card. `desc` may contain HTML (an inline input). */
+function opt(name, value, label, desc, checked = false) {
+  return `<label class="td-opt"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}><span><b>${label}</b><small>${desc}</small></span></label>`;
+}
+/** [0,1,2,4] -> "1-3, 5" */
+function toRanges(idx) {
+  const a = [...new Set(idx)].sort((x, y) => x - y), out = [];
+  for (let i = 0; i < a.length; i++) {
+    let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++;
+    out.push(j > i ? `${a[i] + 1}-${a[j] + 1}` : `${a[i] + 1}`); i = j;
+  }
+  return out.join(', ');
+}
+/** Clickable page thumbnails, rendered lazily. */
+function pageThumbs(grid, onPick, onReady) {
+  const n = state.pdf.numPages;
+  grid.innerHTML = [...Array(n).keys()].map((i) => `<button type="button" class="td-thumb" data-i="${i}"><span class="tw"></span><span class="n">${i + 1}</span><span class="tick">${icon('check')}</span></button>`).join('');
+  grid.onclick = (e) => { const t = e.target.closest('.td-thumb'); if (t) onPick(+t.dataset.i, e); };
+  onReady?.();
+  const io = new IntersectionObserver((es) => es.forEach((en) => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    renderPage(state.pdf, +en.target.dataset.i + 1, 0.25).then(({ canvas }) => en.target.querySelector('.tw').append(canvas)).catch(() => {});
+  }), { root: grid });
+  grid.querySelectorAll('.td-thumb').forEach((t) => io.observe(t));
+}
+function pwStrength(pw) {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score++;
+  if (pw.length < 6) score = 0;
+  return { score, label: ['Too short to be safe', 'Weak', 'Fair', 'Good', 'Strong'][score] };
+}
+function pdfDate(v) {
+  const m = /^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?/.exec(v || '');
+  if (!m) return v || '';
+  const d = new Date(Date.UTC(+m[1], (+m[2] || 1) - 1, +m[3] || 1, +m[4] || 0, +m[5] || 0));
+  return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: m[4] ? 'short' : undefined });
+}
 $$('#toolsPanel [data-tool]').forEach((b) => b.addEventListener('click', () => TOOLS[b.dataset.tool]()));
 
 // ---------- organise dialog ----------

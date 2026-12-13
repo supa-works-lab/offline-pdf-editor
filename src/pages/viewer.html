@@ -72,36 +72,44 @@
   <aside id="toolsPanel" class="tools-panel" hidden>
     <div class="tp-head"><b>Tools</b><span class="muted small">for this PDF</span><span class="spacer"></span><button id="tpUndo" class="ghost" data-icon="undo-2" disabled title="Undo the last change">Undo</button><button id="tpClose" class="ghost icon-only" data-icon="x" title="Close"></button></div>
     <div class="tp-body">
-      <h4>Pages</h4>
-      <div class="tp-grid">
-        <button data-tool="rotL" data-icon="rotate-ccw">Rotate page</button>
-        <button data-tool="rotR" data-icon="rotate-cw">Rotate page</button>
-        <button data-tool="rotAll" data-icon="rotate-cw">Rotate all</button>
-        <button data-tool="delPage" data-icon="file-minus">Delete page</button>
-        <button data-tool="organize" data-icon="layout-grid">Organise…</button>
-        <button data-tool="insert" data-icon="file-plus">Insert PDF…</button>
-      </div>
-      <div class="tp-row"><input id="tpRanges" type="text" placeholder="Pages, e.g. 1-3, 5" size="12"><button data-tool="extract" data-icon="file-output">Extract</button></div>
-      <div class="tp-row"><span>Split every</span><input id="tpSplitN" type="number" min="1" value="1" style="width:56px"><span>pages</span><button data-tool="split" data-icon="scissors">Split</button></div>
-      <h4>Edit content</h4>
-      <div class="tp-grid">
-        <button data-tool="edittext" data-icon="text-cursor-input">Edit text</button>
-        <button data-tool="images" data-icon="move">Move / delete images</button>
-        <button data-tool="redact" data-icon="square-dashed">Redact</button>
-        <button data-tool="metadata" data-icon="eraser">Remove metadata</button>
-      </div>
-      <h4>Security</h4>
-      <div class="tp-row"><input id="tpPw" type="password" placeholder="New password" autocomplete="new-password" size="14"><button data-tool="protect" data-icon="lock">Protect</button></div>
-      <div class="tp-row small"><label><input type="checkbox" id="tpNoCopy"> Block copying</label><label><input type="checkbox" id="tpNoPrint"> Block printing</label></div>
-      <div id="tpPwState" class="tp-note" hidden><span></span><button data-tool="unprotect" class="ghost" data-icon="lock-open">Remove password</button></div>
-      <h4>Optimise</h4>
-      <div class="tp-row"><select id="tpLevel"><option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="strong">Strong</option></select><button data-tool="compress" data-icon="minimize-2">Compress</button></div>
-      <div class="tp-grid"><button data-tool="clean" data-icon="sparkles">Clean up file</button><button data-tool="ocr" data-icon="scan-text">Make searchable (OCR)</button></div>
-      <h4>Export</h4>
-      <div class="tp-grid">
-        <button data-tool="extractImages" data-icon="image-down">Extract images</button>
-        <button data-tool="toImages" data-icon="images">Pages as PNG</button>
-      </div>
+      <section class="tp-sec">
+        <h4>Current page <span class="tp-pageno">· page <b id="tpPageNo">1</b></span></h4>
+        <div class="tp-quick">
+          <button data-tool="rotL" data-icon="rotate-ccw" title="Rotate this page left">Left</button>
+          <button data-tool="rotR" data-icon="rotate-cw" title="Rotate this page right">Right</button>
+          <button data-tool="delPage" data-icon="trash-2" title="Delete this page (you can undo)">Delete</button>
+        </div>
+      </section>
+      <section class="tp-sec">
+        <h4>Pages</h4>
+        <button class="tp-item" data-tool="organize"><span class="tp-ic" data-icon="layout-grid"></span><span class="tp-txt"><b>Organise pages</b><small>Reorder, rotate or delete</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+        <button class="tp-item" data-tool="rotAll"><span class="tp-ic" data-icon="rotate-cw"></span><span class="tp-txt"><b>Rotate all pages</b><small>Turn every page 90° right</small></span></button>
+        <button class="tp-item" data-tool="insert"><span class="tp-ic" data-icon="file-plus"></span><span class="tp-txt"><b>Insert a PDF</b><small>Add pages from another file</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+        <button class="tp-item" data-tool="extract"><span class="tp-ic" data-icon="file-output"></span><span class="tp-txt"><b>Extract pages</b><small>Save chosen pages as a new PDF</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+        <button class="tp-item" data-tool="split"><span class="tp-ic" data-icon="scissors"></span><span class="tp-txt"><b>Split</b><small>Break into several PDFs</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+      </section>
+      <section class="tp-sec">
+        <h4>Edit content</h4>
+        <button class="tp-item" data-tool="edittext"><span class="tp-ic" data-icon="text-cursor-input"></span><span class="tp-txt"><b>Edit text</b><small>Click a line and retype it</small></span></button>
+        <button class="tp-item" data-tool="images"><span class="tp-ic" data-icon="move"></span><span class="tp-txt"><b>Move or delete images</b><small>Drag, or press Delete</small></span></button>
+        <button class="tp-item" data-tool="redact"><span class="tp-ic" data-icon="square-dashed"></span><span class="tp-txt"><b>Redact</b><small>Remove sensitive content for real</small></span></button>
+      </section>
+      <section class="tp-sec">
+        <h4>Security</h4>
+        <button class="tp-item" data-tool="protect"><span class="tp-ic" data-icon="lock"></span><span class="tp-txt"><b>Password protection</b><small><span id="tpPwSummary">Off</span></small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+      </section>
+      <section class="tp-sec">
+        <h4>Optimise</h4>
+        <button class="tp-item" data-tool="compress"><span class="tp-ic" data-icon="minimize-2"></span><span class="tp-txt"><b>Compress</b><small>Make the file smaller</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+        <button class="tp-item" data-tool="clean"><span class="tp-ic" data-icon="sparkles"></span><span class="tp-txt"><b>Clean up</b><small>Drop unused objects and fonts</small></span></button>
+        <button class="tp-item" data-tool="ocr"><span class="tp-ic" data-icon="scan-text"></span><span class="tp-txt"><b>Make searchable (OCR)</b><small>Recognise text in scans</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+        <button class="tp-item" data-tool="metadata"><span class="tp-ic" data-icon="tag"></span><span class="tp-txt"><b>Document properties</b><small>Review and remove metadata</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+      </section>
+      <section class="tp-sec">
+        <h4>Export</h4>
+        <button class="tp-item" data-tool="extractImages"><span class="tp-ic" data-icon="image-down"></span><span class="tp-txt"><b>Extract images</b><small>Preview and pick which to save</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+        <button class="tp-item" data-tool="toImages"><span class="tp-ic" data-icon="images"></span><span class="tp-txt"><b>Pages as images</b><small>PNG or JPEG, choose quality</small></span><span class="tp-chev" data-icon="chevron-right"></span></button>
+      </section>
       <a class="tp-more" href="tools.html" target="_blank">Batch and multi-file tools →</a>
     </div>
   </aside>

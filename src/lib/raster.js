@@ -169,7 +169,7 @@ export async function extractImages(bytes, { minSize = 16 } = {}, onProgress) {
         g.putImageData(id, 0, 0);
       } else continue;
       const blob = await canvasToBlob(c, 'image/png');
-      out.push({ name: `page${String(p).padStart(3, '0')}-image${String(out.length + 1).padStart(3, '0')}-${img.width}x${img.height}.png`, bytes: new Uint8Array(await blob.arrayBuffer()) });
+      out.push({ name: `page${String(p).padStart(3, '0')}-image${String(out.length + 1).padStart(3, '0')}-${img.width}x${img.height}.png`, bytes: new Uint8Array(await blob.arrayBuffer()), page: p, width: img.width, height: img.height });
       c.width = c.height = 0;
     }
     page.cleanup();
