@@ -6,9 +6,7 @@ import { pdfToImages, ocrPdf } from '../lib/raster.js';
 import { zipSync } from 'fflate';
 
 import { applyIcons } from '../lib/icons.js';
-import { mountDonateButtons } from '../lib/supporter.js';
 applyIcons();
-mountDonateButtons();
 mountNetLog($('#netlog'));
 // ---------- routing ----------
 function route() {

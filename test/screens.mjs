@@ -7,12 +7,6 @@ await new Promise(r => setTimeout(r, 1000)); await p.goto(`chrome-extension://${
 await new Promise(r => setTimeout(r, 1200));
 await p.screenshot({ path: out + '/landing.png' });
 await p.screenshot({ path: out + '/landing-full.png', fullPage: false, clip: undefined });
-// the yearly donation card, as it looks when due (forced preview)
-await p.goto(`chrome-extension://${id}/viewer.html?supportPreview=1`); await p.bringToFront();
-await new Promise(r => setTimeout(r, 1000));
-await p.evaluate(() => document.querySelector('#empty').scrollTo(0, 470));
-await new Promise(r => setTimeout(r, 300));
-await p.screenshot({ path: out + '/landing-support.png' });
 await p.goto(`chrome-extension://${id}/viewer.html`); await p.bringToFront();
 await new Promise(r => setTimeout(r, 1000));
 await p.evaluate(() => document.querySelector('#empty').scrollTo(0, 560));

@@ -3,7 +3,6 @@ import { EventBus, PDFViewer, PDFLinkService, PDFFindController } from 'pdfjs-di
 import { $, $$, toast, downloadBlob, baseName, dropZone, fmtBytes } from '../lib/ui.js';
 import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { saveDraft, loadDraft, listDrafts, deleteDraft, newId } from '../lib/drafts.js';
-import { mountSupportCard, noteDocumentOpened, mountDonateButtons } from '../lib/supporter.js';
 import { applyIcons, icon } from '../lib/icons.js';
 import { isDefaultViewer, setDefaultViewer } from '../lib/takeover.js';
 import { ocrPdf, pdfToImages, extractImages } from '../lib/raster.js';
@@ -14,9 +13,7 @@ import { toolDialog } from './tooldialog.js';
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 applyIcons();
-mountDonateButtons();
 mountNetLog($('#netlog'));
-chrome.storage.onChanged.addListener((c, a) => { if (a === 'local' && c.supporterToken?.newValue) toast('Thank you for supporting Offline PDF Editor!', 'ok', 6000); });
 
 // ---------- viewer setup ----------
 const container = $('#viewerContainer');
@@ -83,7 +80,7 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     updateUndo();
     updateProtection();
     if (state.openToolsAfterLoad) { state.openToolsAfterLoad = false; $('#toolsPanel').hidden = false; }
-    if (persist) { saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {}); noteDocumentOpened().catch(() => {}); }
+    if (persist) { saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {}); }
   } catch (e) {
     console.error(e);
     toast('Could not open this file: ' + (e.message || e), 'error', 6000);
@@ -487,7 +484,7 @@ if (params0.get('draft')) {
     openBytes(new Uint8Array(e.data.buffer), e.data.name || 'document.pdf');
   });
   window.parent.postMessage({ type: 'offlinepdf:ready' }, '*');
-} else { showRecent(); mountSupportCard($('#supportCard'), { force: params0.has('supportPreview') }); }
+} else { showRecent(); }
 
 // ---------- landing ----------
 $('#ctaOpen').onclick = () => fileInput.click();

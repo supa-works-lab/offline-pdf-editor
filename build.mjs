@@ -7,12 +7,6 @@ import path from 'node:path';
 const root = path.dirname(new URL(import.meta.url).pathname);
 const out = process.env.OUTDIR ? path.resolve(process.env.OUTDIR) : path.join(root, 'dist');
 
-// Donation website (the only party that can hand a supporter token to the extension)
-const donCfg = JSON.parse(fs.readFileSync(path.join(root, 'donation.config.json'), 'utf8'));
-// Empty values switch the integration off: no externally_connectable, no Donate button, no card.
-const pick = (env, cfg) => (process.env[env] !== undefined ? process.env[env] : cfg) || '';
-const DONATE_ORIGIN = pick('DONATE_ORIGIN', donCfg.origin) ? new URL(pick('DONATE_ORIGIN', donCfg.origin)).origin : '';
-const DONATE = { origin: DONATE_ORIGIN, url: pick('DONATE_URL', donCfg.donateUrl), currency: donCfg.currency || 'EUR', amounts: donCfg.amounts || [3, 5, 10, 25], suggested: donCfg.suggested ?? null };
 // Public source repository (AGPL: users must be able to get the source). From package.json "repository".
 const pkgJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const SOURCE_URL = (process.env.SOURCE_URL || pkgJson.repository?.url || pkgJson.repository || '').toString().replace(/^git\+/, '').replace(/\.git$/, '');
@@ -31,7 +25,6 @@ function copy(src, dest) {
 // Static files
 {
   const man = JSON.parse(fs.readFileSync(path.join(root, 'src/manifest.json'), 'utf8'));
-  if (DONATE_ORIGIN) man.externally_connectable = { matches: [DONATE_ORIGIN + '/*'] };
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(man, null, 2));
 }
 copy(path.join(root, 'src/icons'), 'icons');
@@ -87,7 +80,7 @@ const opts = {
   },
   logLevel: 'info',
   loader: { '.svg': 'text' },
-  define: { __DONATE__: JSON.stringify(DONATE), __SOURCE_URL__: JSON.stringify(SOURCE_URL) },
+  define: { __SOURCE_URL__: JSON.stringify(SOURCE_URL) },
 };
 // Content script must be a classic script (no ESM)
 const csOpts = { bundle: true, format: 'iife', target: 'chrome120', minify: !watch, outdir: path.join(out, 'content'), entryPoints: ['src/content/takeover.js'], logLevel: 'info' };

@@ -17,11 +17,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok }); console.log
 
 // Test build: same as dist, plus host permission so the opt-in takeover can be tested without a prompt
 const ext = path.join(tmp, 'ext');
-// test build: the donation website is the example site on localhost:8767 (demo provider)
-execSync('node build.mjs', { cwd: root, env: { ...process.env, OUTDIR: ext, DONATE_ORIGIN: 'http://localhost:8767', DONATE_URL: 'http://localhost:8767/donate' }, stdio: 'ignore' });
-const donationSite = (await import('node:child_process')).spawn('node', [path.join(root, 'examples/donation-site/server.mjs')], { env: { ...process.env, PORT: '8767' }, stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
-const makeToken = (args = '') => execSync(`node ${path.join(root, 'scripts/make-token.mjs')} ${args}`).toString().trim();
+execSync('node build.mjs', { cwd: root, env: { ...process.env, OUTDIR: ext }, stdio: 'ignore' });
 const man = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json')));
 man.host_permissions = ['<all_urls>'];
 fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(man));
@@ -197,38 +193,13 @@ try {
   // everything is free: no Pro badges, gates or licence UI anywhere
   check('all features free: no PRO badges, no licence UI', await v.evaluate(() => !document.querySelector('.pro-badge, #renewBtn') && !document.documentElement.dataset.plan));
   const opt = await newPage(extUrl('options.html'));
-  check('settings: Support section instead of licence', !!(await opt.$('#support')) && !(await opt.$('#licence, #licenseKey')) && /AGPL|Affero/.test(await opt.$eval('#about', (e) => e.textContent).catch(() => '')));
-
-  // yearly pay-what-you-want card
-  const cardShown = async () => { const l = await newPage(extUrl('viewer.html')); await sleep(600); const on = await l.evaluate(() => !!document.querySelector('#supportCard:not([hidden]) .support-card')); return { l, on }; };
-  let c = await cardShown();
-  check('donation card hidden right after install', !c.on); await c.l.close();
-  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ installedAt: Date.now() - 22 * 864e5, opens: 2 }), chrome.storage.sync.set({ installedAt: Date.now() - 22 * 864e5, opens: 2 })]));
-  c = await cardShown();
-  check('donation card waits for some real use', !c.on); await c.l.close();
-  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ opens: 6 }), chrome.storage.sync.set({ opens: 6 })]));
-  c = await cardShown();
-  check('donation card appears after 3 weeks of use, on the start screen', c.on && (await c.l.$$('.sc-amt')).length === 5 && /Not now/.test(await c.l.$eval('.sc-close', (e) => e.textContent)));
-  await c.l.click('.sc-close');
-  check('"Not now" hides it', await c.l.evaluate(() => document.querySelector('#supportCard').hidden));
-  await c.l.close();
-  // reinstall: local storage is wiped, the synced copy restores the grace period and the snooze
-  await opt.evaluate(() => chrome.storage.local.remove(['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken']));
-  c = await cardShown();
-  const restored = await opt.evaluate(async () => chrome.storage.local.get(['installedAt', 'supportSnoozedAt']));
-  check('donation state survives a reinstall via chrome.storage.sync', !c.on && restored.installedAt < Date.now() - 21 * 864e5 && restored.supportSnoozedAt > Date.now() - 6e4, JSON.stringify(restored)); await c.l.close();
-  check('stays hidden for a year after "Not now"', !c.on && (await opt.evaluate(async () => (await chrome.storage.local.get('supportSnoozedAt')).supportSnoozedAt > Date.now() - 6e4)));
-  await c.l.close().catch(() => {}); // Chrome may already have discarded this background tab
-  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ supportSnoozedAt: Date.now() - 366 * 864e5 }), chrome.storage.sync.set({ supportSnoozedAt: Date.now() - 366 * 864e5 })]));
-  c = await cardShown();
-  check('asks again after a year', c.on);
-  await upload(c.l, '#dz', files.text);
-  await c.l.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });
-  check('never shown while a document is open', await c.l.evaluate(() => !document.querySelector('#supportCard').offsetParent));
-  await c.l.close();
-  await opt.evaluate(() => { document.querySelector('#supporterToken').value = 'eyJ0eXAiOiJzdXBwb3J0ZXIiLCJleHAiOiIyMDk5LTAxLTAxIn0.AAAA'; document.querySelector('details').open = true; });
-  await opt.click('#saveToken'); await sleep(300);
-  check('forged supporter token rejected', !(await opt.evaluate(async () => (await chrome.storage.local.get('supporterToken')).supporterToken)));
+  check('settings: no licence, support or donation UI', !(await opt.$('#support, #licence, #licenseKey, #supporterToken, [data-donate]')) && /AGPL|Affero/.test(await opt.$eval('#about', (e) => e.textContent).catch(() => '')));
+  // completely free: no donation button, card or reminder state anywhere
+  { const l = await newPage(extUrl('viewer.html')); await sleep(600);
+    check('no donation button or card on the start screen', !(await l.$('[data-donate], #supportCard, .support-card')) && !/donat/i.test(await l.evaluate(() => document.body.innerText)));
+    const st = await l.evaluate(async () => ({ local: await chrome.storage.local.get(null), sync: await chrome.storage.sync.get(null) }));
+    check('no reminder state stored, nothing in chrome.storage.sync', !Object.keys(st.sync).length && !['installedAt', 'opens', 'supportSnoozedAt', 'supporterToken'].some((k) => k in st.local), JSON.stringify(st));
+    await l.close(); }
   await v.bringToFront();
 
   // redaction
@@ -512,45 +483,17 @@ try {
   check('start screen shows Offline PDF Editor as default viewer', !!(await land.$('#ctaDefault.is-default')) && (await land.$$('.feature')).length === 11);
   await land.close();
 
-  // ---------- yearly donation + supporter token ----------
+  // ---------- release manifest + trust page ----------
   const real = JSON.parse(fs.readFileSync(path.join(root, 'dist/manifest.json')));
-  check('release manifest: no host permissions, one donation origin, CSP unchanged', !real.host_permissions && real.externally_connectable.matches.length === 1 && /connect-src 'self' blob: data:;/.test(real.content_security_policy.extension_pages));
-  const supporterDays = () => opt.evaluate(async () => { const k = (await chrome.storage.local.get('supporterToken')).supporterToken; if (!k) return 0; const p = JSON.parse(atob(k.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return (Date.parse(p.exp) - Date.now()) / 864e5; });
-  const v3 = await newPage(extUrl('viewer.html?supportPreview=1'));
-  await v3.waitForSelector('.support-card .sc-amt.suggested', { timeout: 5000 });
-  const tabP = browser.waitForTarget((t) => t.type() === 'page' && t.url().startsWith('http://localhost:8767/donate'), { timeout: 10000 });
-  await v3.click('.support-card .sc-amt.suggested');
-  const donatePage = await (await tabP).page();
-  donatePage.on('request', (r) => { const u = r.url(); if (!u.startsWith('http://localhost:876')) externalRequests.push(u); });
-  await donatePage.waitForSelector('#donate');
-  check('Donate button in every header', await v3.$('.topbar [data-donate]') && await opt.$('.topbar [data-donate]') && await t.$('.topbar [data-donate]'));
+  check('release manifest: no host permissions, no externally_connectable, CSP unchanged', !real.host_permissions && !real.externally_connectable && /connect-src 'self' blob: data:;/.test(real.content_security_policy.extension_pages));
+  const v3 = await newPage(extUrl('viewer.html'));
+  await sleep(500);
   check('trust badges and company-use section, no unbacked endorsements', await v3.evaluate(() => document.querySelectorAll('.badges .badge').length === 6 && document.querySelectorAll('.biz-item').length === 4 && /GDPR-friendly/.test(document.body.innerText) && !/recommended by|approved for|certified|GDPR compliant/i.test(document.body.innerText)));
   check('security one-pager ships inside the extension', await v3.evaluate(async () => (await (await fetch('SECURITY.txt')).text()).includes('Security one-pager')));
-  const tabD = browser.waitForTarget((x) => x.type() === 'page' && x.url().startsWith('http://localhost:8767/donate?currency=EUR'), { timeout: 10000 });
-  await v3.bringToFront(); await v3.$eval('.topbar [data-donate]', (b) => b.click());
-  const dp = await (await tabD).page();
-  check('Donate button opens the donation page', !!dp, dp?.url());
-  await dp?.close();
-  check('picking an amount opens the donation page with amount and extension id', donatePage.url().startsWith(`http://localhost:8767/donate?amount=5&currency=EUR&ext=${extId}`), donatePage.url());
-  await donatePage.click('#donate');
-  await donatePage.waitForSelector('body[data-done]', { timeout: 10000 }).catch(() => {});
-  const sd = await supporterDays();
-  check('supporter token is synced to other computers', !!(await opt.evaluate(async () => (await chrome.storage.sync.get('supporterToken')).supporterToken)));
-  check('donation site hands a supporter token to the extension', sd > 364 && sd < 366, `${sd.toFixed(1)} days, page says: ${await donatePage.$eval('#status', (e) => e.textContent)}`);
-  await opt.evaluate(() => Promise.all([chrome.storage.local.set({ supportSnoozedAt: Date.now() - 400 * 864e5 }), chrome.storage.sync.set({ supportSnoozedAt: Date.now() - 400 * 864e5 })]));
-  c = await cardShown();
-  check('supporters do not see the card for a year', !c.on); await c.l.close();
-  await opt.reload(); await sleep(500);
-  check('settings thanks the supporter', /Thank you/.test(await opt.$eval('#supportStatus', (e) => e.textContent)));
-  const send = (token) => donatePage.evaluate((ext, token) => new Promise((r) => chrome.runtime.sendMessage(ext, { type: 'offlinepdf:supporter', token }, (x) => r(x || { ok: false, error: chrome.runtime.lastError?.message }))), extId, token);
-  const forged = await send('eyJ0eXAiOiJzdXBwb3J0ZXIiLCJleHAiOiIyMDk5LTAxLTAxIn0.' + 'A'.repeat(86));
-  check('forged token from the donation page rejected', forged.ok === false && /Signature/.test(forged.error), JSON.stringify(forged));
-  const expired = await send(makeToken('--days -1'));
-  check('expired token rejected', expired.ok === false && /expired/i.test(expired.error), JSON.stringify(expired));
+  check('no Donate button in any header', !(await v3.$('[data-donate]')) && !(await opt.$('[data-donate]')) && !(await t.$('[data-donate]')));
   const other = await newPage('http://localhost:8766/doc-page');
-  check('pages on other origins cannot message the extension', await other.evaluate((ext) => typeof chrome === 'undefined' || !chrome.runtime?.sendMessage, extId));
-  await other.close();
-  await donatePage.close(); await v3.close();
+  check('web pages cannot message the extension', await other.evaluate((ext) => typeof chrome === 'undefined' || !chrome.runtime?.sendMessage, extId));
+  await other.close(); await v3.close();
 
   // ---------- network ----------
   check('no external network requests', externalRequests.length === 0, externalRequests.join(', '));
@@ -565,7 +508,6 @@ try {
   if (relevant.length) console.log('Console errors:\n  ' + relevant.slice(0, 20).join('\n  '));
   await browser.close();
   server.close();
-  donationSite.kill();
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   process.exit(failed ? 1 : 0);

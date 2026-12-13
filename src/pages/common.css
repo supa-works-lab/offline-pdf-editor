@@ -78,9 +78,6 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; 
 ::-webkit-scrollbar { width:10px; height:10px; }
 ::-webkit-scrollbar-thumb { background:color-mix(in srgb, var(--muted) 35%, transparent); border-radius:10px; border:2px solid transparent; background-clip:padding-box; }
 .row-gap { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-.donate-btn { border-color:color-mix(in srgb, var(--accent) 30%, var(--line)); color:var(--accent); background:color-mix(in srgb, var(--accent) 6%, var(--panel)); }
-.donate-btn .ic { color:var(--accent); }
-.donate-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 
 /* ---------- Notion-like finish ---------- */
 .ic { stroke-width:1.75; }
@@ -96,7 +93,6 @@ button.primary:hover:not(:disabled) { background:var(--accent); filter:brightnes
 .netbtn .ic { color:var(--ink); }
 .netbtn:hover:not(:disabled) { background:var(--panel-2); }
 .netbtn.bad { color:var(--danger); border-color:var(--danger); background:transparent; }
-.donate-btn { background:transparent; border-color:color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .toast { border-radius:6px; }
 @media (prefers-color-scheme: dark) { .brand img { filter: invert(1) hue-rotate(180deg) brightness(1.1); } }
 /* Filled red surfaces (primary buttons, error toasts) use a deeper red in dark mode so white text stays readable */

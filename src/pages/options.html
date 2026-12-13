@@ -21,7 +21,7 @@
 <script type="module" src="options.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/logo.svg" alt=""><span>Offline <b>PDF</b> Editor</span></a><span class="crumb">Settings</span><span class="spacer"></span><a href="viewer.html"><button class="ghost" data-icon="file-text">Viewer</button></a><a href="tools.html"><button class="ghost" data-icon="wrench">Tools</button></a><button class="donate-btn" data-donate data-icon="heart" title="Support this free, open-source editor with a donation"><span class="lbl">Donate</span></button><button id="netlog" class="netbtn"></button></header>
+<header class="topbar"><a class="brand" href="viewer.html"><img src="icons/logo.svg" alt=""><span>Offline <b>PDF</b> Editor</span></a><span class="crumb">Settings</span><span class="spacer"></span><a href="viewer.html"><button class="ghost" data-icon="file-text">Viewer</button></a><a href="tools.html"><button class="ghost" data-icon="wrench">Tools</button></a><button id="netlog" class="netbtn"></button></header>
 <main>
   <section id="welcome" hidden>
     <h2>Welcome to Offline PDF Editor</h2>
@@ -32,17 +32,6 @@
     <label class="switch"><input id="takeover" type="checkbox"> Open PDF links in Offline PDF Editor instead of Chrome's viewer</label>
     <p class="muted">When a tab shows a PDF, Offline PDF Editor re-reads that same file from the tab and opens it in its own viewer, so you can annotate, sign and fill it right away. Chrome will ask you to allow access to sites, because the extension has to be able to read the PDF the tab is showing. Turning this off removes the access again. For PDFs on your disk (<code>file://</code>), also switch on "Allow access to file URLs" on the extension's details page.</p>
     <div id="takeoverStatus" class="status"></div>
-  </section>
-  <section id="support">
-    <h2 data-icon="hand-heart">Support the project</h2>
-    <p class="muted">Offline PDF Editor is free and open source (AGPL-3.0). Every feature works without paying. Once a year, the start screen shows a small card asking for a pay-what-you-want donation; "Not now" hides it for another year, and it never appears while you are editing.</p>
-    <p class="muted">If you donate, the donation page can hand a signed supporter token to the extension, which hides the card for a year. The token is checked on this device; the extension never contacts the donation site.</p>
-    <div class="row-gap"><button id="donateNow" class="primary" data-icon="heart">Donate now</button><button id="showCard" class="ghost">Preview the yearly card</button></div>
-    <details style="margin-top:12px"><summary>Paste a supporter token</summary>
-      <textarea id="supporterToken" placeholder="Paste the token from the donation page"></textarea>
-      <div class="row-gap" style="margin-top:8px"><button id="saveToken">Save token</button><button id="removeToken">Remove</button></div>
-    </details>
-    <div id="supportStatus" class="status"></div>
   </section>
   <section>
     <h2 data-icon="shield-check">Privacy and verification</h2>

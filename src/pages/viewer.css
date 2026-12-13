@@ -170,18 +170,10 @@ body.mode-edittext .textLayer, body.mode-edittext .annotationEditorLayer, body.m
 .pw-dialog .err { color:var(--danger); margin:0; font-size:13px; }
 
 /* yearly pay-what-you-want card (start screen only) */
-#supportCard { margin:18px 0 6px; }
-.support-card { position:relative; display:flex; gap:16px; align-items:flex-start; padding:18px 20px; border-radius:18px; border:1px solid color-mix(in srgb, var(--violet) 25%, var(--line)); background:linear-gradient(135deg, color-mix(in srgb, var(--violet) 9%, var(--panel)), color-mix(in srgb, var(--accent-2) 8%, var(--panel))); box-shadow:0 10px 30px -18px color-mix(in srgb, var(--violet) 60%, transparent); animation:sc-in .4s ease-out; }
 @keyframes sc-in { from { opacity:0; transform:translateY(6px); } }
-.support-card .sc-icon { flex:none; width:44px; height:44px; border-radius:14px; display:grid; place-items:center; background:var(--grad); color:#fff; }
-.support-card .sc-icon .ic { width:24px; height:24px; }
-.support-card .sc-text { flex:1; }
-.support-card .sc-text b { font-size:15px; }
-.support-card .sc-text p { margin:4px 0 12px; color:var(--muted); max-width:62ch; }
 .sc-amounts { display:flex; gap:8px; flex-wrap:wrap; }
 .sc-amt { min-width:62px; font-weight:600; border-radius:999px; }
 .sc-amt.suggested { border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
-.support-card .sc-close { flex:none; }
 
 /* trust badges and company-use section (start screen) */
 .badges { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 22px; }
@@ -193,7 +185,6 @@ body.mode-edittext .textLayer, body.mode-edittext .annotationEditorLayer, body.m
 .biz-item .fi .ic { width:20px; height:20px; }
 .biz-item b { display:block; font-size:15px; margin-bottom:3px; }
 .biz-item span:not(.fi) { color:var(--muted); font-size:13px; }
-body:not(.no-doc) .donate-btn .lbl { display:none; }
 
 /* ---------- Notion-like landing ---------- */
 .landing { background:var(--bg); }
@@ -229,8 +220,6 @@ button.glass.is-default { background:transparent; border-color:var(--accent); co
 .badge .ic { color:var(--accent); }
 .biz-item { border-radius:8px; }
 .biz-item .fi { background:transparent; border:1px solid var(--line); color:var(--ink); border-radius:6px; }
-.support-card { border-radius:8px; border:1px solid var(--line); background:var(--panel-2); box-shadow:none; }
-.support-card .sc-icon { background:transparent; border:1px solid var(--line); color:var(--accent); border-radius:6px; }
 .sc-amt { border-radius:6px; }
 .sc-amt.suggested { box-shadow:none; background:var(--accent-soft); }
 .tp-note { background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:6px; }

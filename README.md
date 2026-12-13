@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that views, edits, annotates, fills, signs, merges, splits, compresses, OCRs, redacts and password-protects PDFs **entirely on the user's device**. No document, page or byte is uploaded anywhere.
 
-Free and open source under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)). Every feature is free. Once a year the start screen asks, in a small dismissible card, for a pay-what-you-want donation.
+Free and open source under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)). Every feature is free: no trial, no paid tier, no licence keys and no donation prompts.
 
 ## Features
 
@@ -40,51 +40,21 @@ Load `dist/` with **chrome://extensions → Developer mode → Load unpacked**.
 
 Set `"repository"` in `package.json` (or `SOURCE_URL=... npm run build`) so the start screen links to the public source code, as the AGPL expects for distributed copies.
 
-## Yearly pay-what-you-want
-
-- A small **Donate** button sits in the header of every page and opens the donation page in a tab.
-- The card appears **only on the start screen**, never while a document is open.
-- First shown after **21 days** since install and at least **5 opened documents**; after that, at most once a year.
-- Suggested amounts (from `donation.config.json`) plus **Other** and **Not now**. "Not now" or picking an amount hides it for 365 days.
-- After a donation, the donation site's thank-you page hands a signed **supporter token** to the extension with `chrome.runtime.sendMessage(ext, { type: 'offlinepdf:supporter', token })`. Chrome delivers it only from the single origin in `externally_connectable`. The extension verifies the Ed25519 signature offline and hides the card until the token's `exp` (one year). Tokens can also be pasted in Settings → Support.
-- The extension never contacts the donation site; it only opens it in a tab when the user picks an amount. The reminder state (install date, opened-documents count capped at 5, snooze date, supporter token; under 1 KB, no document data) is kept in `chrome.storage.sync` with a local copy, so it survives reinstalls and follows the user's Chrome profile when Chrome Sync is on.
-
-**Configure** in `donation.config.json`: `origin`, `donateUrl`, `currency`, `amounts`, `suggested`. Or at build time: `DONATE_ORIGIN=... DONATE_URL=... npm run build`.
-
-**Tokens** are `base64url(JSON payload).base64url(Ed25519 signature)` with payload `{ v, typ: "supporter", iat, exp, name?, ref? }`, verified against `PUBLIC_KEY_B64` in `src/lib/supporter.js`.
-
-```bash
-npm run make-token -- --name Jane                    # 365-day token, e.g. for a bank-transfer donation
-npm run make-token -- --new-keypair keys/prod        # production key pair; paste the public key into supporter.js
-```
-
-**Example donation site** in `examples/donation-site/`: a pay-what-you-want page, `POST /api/checkout`, a thank-you page that fetches the token from `POST /api/token` and hands it to the extension. The payment provider is pluggable (`providers.mjs`): `demo` (no money moves), `stripe` (Checkout with a custom amount, verified by looking the session up) and `link` (any hosted payment link, confirmed by an HMAC-signed webhook). Add Paddle, PayPal, Open Collective or GitHub Sponsors with the same three functions.
-
-```bash
-DONATE_ORIGIN=http://localhost:8080 DONATE_URL=http://localhost:8080/donate npm run build
-node examples/donation-site/server.mjs                                  # demo mode
-PROVIDER=stripe STRIPE_SECRET_KEY=sk_... node examples/donation-site/server.mjs
-```
-
-The development signing key (`keys/dev-private.pem`) is not committed. Generate your own with `--new-keypair`, put the printed public key in `src/lib/supporter.js`, and point `SUPPORTER_PRIVATE_KEY` at the new `private.pem`.
-
 ## Layout
 
 ```
 src/manifest.json          permissions + CSP (see SECURITY.md)
-src/background.js          opens the viewer; takeover registration (opt-in); supporter-token hand-off
+src/background.js          opens the viewer; takeover registration (opt-in)
 src/content/takeover.js    re-reads a PDF the tab is showing and hands it to the viewer frame
 src/pages/viewer.*         viewer/editor (pdf.js PDFViewer + annotation editor, tools panel, redaction, passwords)
 src/pages/tools.*          multi-file and batch tools
-src/pages/options.*        takeover toggle, support, stored data, about
+src/pages/options.*        takeover toggle, stored data, about
 src/lib/pdfops.worker.js   PDF worker: pdf-lib operations, and MuPDF loaded on demand
 src/lib/muops.js           MuPDF operations: redaction, protect/unlock, clean-up, Unicode text
 src/lib/contentedit.js     content-stream tokenizer/interpreter for text and image editing
 src/lib/raster.js          rendering-based operations (to images, OCR, image extraction)
-src/lib/supporter.js       yearly donation card and offline supporter-token check
 src/lib/netlog.js          in-app network log
-examples/donation-site/    example pay-what-you-want site with pluggable payment providers
-scripts/                   supporter-token issuing (issue-token.mjs, make-token.mjs), icons
+scripts/                   icons, store images and store packaging
 test/unit-*.mjs            unit tests: text/image editing, MuPDF operations, a Chrome-generated PDF
 test/e2e.mjs               end-to-end checks in headless Chrome
 test/screens.mjs           screenshots of the start screen, viewer and tools
