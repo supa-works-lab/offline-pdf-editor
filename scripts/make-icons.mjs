@@ -1,4 +1,4 @@
-// Renders the extension icons from the SVG logo (src/icons/logo.svg; logo-16.svg is a simplified
+// Renders the extension icons from icon-tile.svg (the line logo on a white tile; logo-16.svg is a simplified
 // version drawn for 16 px) with headless Chrome. Run: node scripts/make-icons.mjs
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -16,9 +16,9 @@ async function render(file, size, out, pad = 0) {
   await p.screenshot({ path: out, omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
 }
 await render('logo-16.svg', 16, path.join(icons, 'icon16.png'));
-for (const s of [32, 48, 128]) await render('logo.svg', s, path.join(icons, `icon${s}.png`));
+for (const s of [32, 48, 128]) await render('icon-tile.svg', s, path.join(icons, `icon${s}.png`));
 // Web Store icon: 96x96 artwork with 16 px transparent padding
 const store = process.argv[2];
-if (store) await render('logo.svg', 128, store, 16);
+if (store) await render('icon-tile.svg', 128, store, 16);
 await b.close();
 console.log('icons written');

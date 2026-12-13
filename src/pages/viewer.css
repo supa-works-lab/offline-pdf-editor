@@ -132,12 +132,12 @@ button.on { background:color-mix(in srgb, var(--accent) 12%, var(--panel)); bord
 /* ---------- edit text / images layers ---------- */
 .ce-layer { position:absolute; inset:0; z-index:28; }
 .ce-text { position:absolute; border-radius:2px; cursor:text; outline:1px dashed transparent; }
-.ce-text:hover { outline-color:color-mix(in srgb, var(--violet) 70%, transparent); background:rgb(109 94 252 / .08); }
+.ce-text:hover { outline-color:color-mix(in srgb, var(--violet) 70%, transparent); background:color-mix(in srgb, var(--accent) 8%, transparent); }
 .ce-text.editing { background:#fff; outline:2px solid var(--violet); color:#111; white-space:pre; overflow:visible; line-height:1; display:flex; align-items:flex-end; padding:0 1px; min-width:20px; z-index:2; box-shadow:0 4px 16px rgb(0 0 0 / .15); }
 .ce-text.editing:focus { outline:2px solid var(--violet); }
-.ce-img { position:absolute; outline:2px dashed rgb(109 94 252 / .7); background:rgb(109 94 252 / .06); cursor:move; touch-action:none; }
-.ce-img:hover { background:rgb(109 94 252 / .14); }
-.ce-img.sel { outline:2px solid var(--violet); background:rgb(109 94 252 / .12); }
+.ce-img { position:absolute; outline:2px dashed color-mix(in srgb, var(--accent) 70%, transparent); background:color-mix(in srgb, var(--accent) 6%, transparent); cursor:move; touch-action:none; }
+.ce-img:hover { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+.ce-img.sel { outline:2px solid var(--violet); background:color-mix(in srgb, var(--accent) 12%, transparent); }
 .ce-img .ce-del { position:absolute; top:-14px; right:-14px; display:none; width:28px; height:28px; padding:0; border-radius:50%; background:var(--danger); color:#fff; border:2px solid #fff; }
 .ce-img.sel .ce-del { display:inline-flex; }
 body.mode-edittext .textLayer, body.mode-edittext .annotationEditorLayer, body.mode-images .textLayer, body.mode-images .annotationEditorLayer { pointer-events:none !important; }
@@ -194,3 +194,47 @@ body.mode-edittext .textLayer, body.mode-edittext .annotationEditorLayer, body.m
 .biz-item b { display:block; font-size:15px; margin-bottom:3px; }
 .biz-item span:not(.fi) { color:var(--muted); font-size:13px; }
 body:not(.no-doc) .donate-btn .lbl { display:none; }
+
+/* ---------- Notion-like landing ---------- */
+.landing { background:var(--bg); }
+.hero { background:var(--bg); color:var(--ink); padding:56px 40px 40px; }
+.blob { display:none; }
+.pill { background:transparent; border:1px solid var(--line); color:var(--muted); font-weight:500; backdrop-filter:none; }
+.pill .ic { color:var(--accent); }
+.pill b { color:var(--accent); font-weight:600; }
+.hero h1 { font-weight:700; letter-spacing:-.025em; color:var(--ink); }
+.hero h1 .grad { background:linear-gradient(transparent 70%, var(--accent-soft) 70%); -webkit-background-clip:initial; background-clip:initial; color:var(--ink); }
+.lead { color:var(--muted); }
+button.big { border-radius:7px; font-weight:600; padding:11px 18px; }
+button.glass { background:transparent; color:var(--ink); border:1px solid var(--ink); backdrop-filter:none; }
+button.glass:hover:not(:disabled) { background:var(--panel-2); border-color:var(--ink); }
+button.glass.is-default { background:transparent; border-color:var(--accent); color:var(--accent); }
+.hero-note { color:var(--muted); }
+.hero-note a { color:var(--accent); }
+.trust { color:var(--muted); }
+.trust .ic { color:var(--accent); }
+.hero-art .art { max-width:520px; animation:none; }
+.drop-strip { margin-top:8px; box-shadow:none; border:1.5px dashed #d3d1cb; background:transparent; }
+#recent .item { border-radius:6px; }
+#recent .item:hover { box-shadow:none; background:var(--panel-2); border-color:var(--line); }
+#recent .item .doc-ic { background:transparent; border:1px solid var(--line); color:var(--ink); border-radius:6px; }
+.section-title { font-weight:700; }
+.feature { border-radius:8px; }
+.feature:hover { transform:none; box-shadow:none; background:var(--panel-2); border-color:var(--line); }
+.feature .fi, .feature:nth-child(3n+2) .fi, .feature:nth-child(3n) .fi { background:transparent; color:var(--ink); box-shadow:none; border:1px solid var(--line); border-radius:6px; width:38px; height:38px; }
+.feature:nth-child(odd) .fi { color:var(--accent); }
+.proof { border-radius:8px; background:var(--panel-2); border:1px solid var(--line); }
+.proof-ic { color:var(--accent); }
+.badge { background:transparent; color:var(--ink); border:1px solid var(--line); font-weight:500; }
+.badge .ic { color:var(--accent); }
+.biz-item { border-radius:8px; }
+.biz-item .fi { background:transparent; border:1px solid var(--line); color:var(--ink); border-radius:6px; }
+.support-card { border-radius:8px; border:1px solid var(--line); background:var(--panel-2); box-shadow:none; }
+.support-card .sc-icon { background:transparent; border:1px solid var(--line); color:var(--accent); border-radius:6px; }
+.sc-amt { border-radius:6px; }
+.sc-amt.suggested { box-shadow:none; background:var(--accent-soft); }
+.tp-note { background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:6px; }
+.tools-panel { box-shadow:none; }
+.redact-bar { background:var(--ink); }
+#modeBar { background:var(--ink); }
+.hero-art .art { color:var(--ink); }

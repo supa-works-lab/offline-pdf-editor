@@ -1,6 +1,5 @@
-// Renders the Chrome Web Store screenshots (five 1280x800 of the real UI); promo-images.mjs then
-// overwrites the simple 440x280
-// small promo tile and the 1400x560 marquee. Run after `npm run build`:
+// Renders the Chrome Web Store screenshots (five 1280x800 of the real UI).
+// Promo tiles come from promo-images.mjs. Run after `npm run build`:
 //   node scripts/store-images.mjs <outdir> <sample.pdf>
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -46,23 +45,5 @@ await go(url('tools.html#organize'));
 await (await p.$('#orgDrop input[type=file]')).uploadFile(pdf, pdf);
 await sleep(2000); await shot('screenshot-5-merge-organise.png');
 
-// promo images, drawn from the start screen's own artwork
-const art = fs.readFileSync(path.join(root, 'src/pages/viewer.html'), 'utf8').match(/<svg viewBox="0 0 440 360" class="art">[\s\S]*?<\/svg>/)[0];
-const icon = 'data:image/png;base64,' + fs.readFileSync(path.join(root, 'src/icons/icon128.png')).toString('base64');
-const promo = (w, h, big) => `<!doctype html><html><body style="margin:0;width:${w}px;height:${h}px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:radial-gradient(${w}px ${h}px at 10% -10%, #2a1f5c 0%, transparent 60%), linear-gradient(160deg,#0d1022 0%,#151a36 55%,#1d1538 100%);position:relative;color:#fff">
-<div style="position:absolute;width:${h}px;height:${h}px;border-radius:50%;background:#e0314b;filter:blur(${h / 6}px);opacity:.5;top:-${h / 2.5}px;right:${w * 0.08}px"></div>
-<div style="position:absolute;width:${h * 0.8}px;height:${h * 0.8}px;border-radius:50%;background:#6d5efc;filter:blur(${h / 6}px);opacity:.5;bottom:-${h / 2}px;left:-${h / 6}px"></div>
-<div style="position:absolute;left:${big ? 90 : 26}px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:${big ? 26 : 14}px">
-<img src="${icon}" style="width:${big ? 112 : 64}px;height:${big ? 112 : 64}px"><div style="font-weight:800;font-size:${big ? 58 : 30}px;letter-spacing:-.02em;line-height:1.05">Offline<br><span style="background:linear-gradient(135deg,#ff6b81,#ffb36b);-webkit-background-clip:text;color:transparent">PDF Editor</span></div></div>
-<div style="position:absolute;right:${big ? 60 : 8}px;top:50%;transform:translateY(-50%);width:${big ? 620 : 200}px">${art.replace('class="art"', 'style="width:100%;height:auto;display:block"')}</div>
-</body></html>`;
-for (const [w, h, name, big] of [[440, 280, 'promo-small-440x280.png', false], [1400, 560, 'promo-marquee-1400x560.png', true]]) {
-  const q = await b.newPage();
-  await q.setViewport({ width: w, height: h });
-  await q.setContent(promo(w, h, big));
-  await sleep(300);
-  await q.screenshot({ path: path.join(out, name) });
-  await q.close();
-}
 await b.close();
-console.log('Store images written to', out);
+console.log('Store screenshots written to', out, '(promo tiles: scripts/promo-images.mjs)');

@@ -1,20 +1,21 @@
 /* Offline PDF Editor design system */
 [hidden] { display:none !important; }
 :root {
-  --bg:#f5f6fa; --panel:#ffffff; --panel-2:#f0f2f7; --ink:#141824; --muted:#6a7183; --line:#e4e7ef;
-  --accent:#e0314b; --accent-2:#ff7a45; --accent-ink:#fff; --violet:#6d5efc; --ok:#12925a; --danger:#c62828;
-  --grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-  --shadow-sm: 0 1px 2px rgb(20 24 36 / .06), 0 1px 1px rgb(20 24 36 / .04);
-  --shadow: 0 8px 24px rgb(20 24 36 / .08), 0 2px 6px rgb(20 24 36 / .05);
-  --shadow-lg: 0 24px 60px rgb(20 24 36 / .18);
-  --radius:10px; color-scheme: light dark;
+  /* Notion-like: white paper, dark gray ink, one red accent */
+  --bg:#ffffff; --panel:#ffffff; --panel-2:#f7f6f3; --ink:#37352f; --muted:#787774; --line:#e9e9e7;
+  --accent:#e03e3e; --accent-2:#e03e3e; --accent-ink:#fff; --accent-soft:#fbe4e4; --violet:#37352f; --ok:#37352f; --danger:#e03e3e;
+  --grad: var(--accent);
+  --shadow-sm: none;
+  --shadow: 0 1px 3px rgb(15 15 15 / .06), 0 0 0 1px rgb(15 15 15 / .04);
+  --shadow-lg: 0 12px 32px rgb(15 15 15 / .12), 0 0 0 1px rgb(15 15 15 / .05);
+  --radius:6px; color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg:#0f1117; --panel:#171a22; --panel-2:#1e222c; --ink:#e9ebf2; --muted:#9097a8; --line:#2a2f3b;
-    --shadow: 0 8px 24px rgb(0 0 0 / .35); --shadow-lg: 0 24px 60px rgb(0 0 0 / .5); }
+  :root { --bg:#191919; --panel:#202020; --panel-2:#252525; --ink:#e6e6e4; --muted:#9b9a97; --line:#2f2f2f; --accent:#ff6b6b; --accent-2:#ff6b6b; --accent-soft:#3a2323; --violet:#e6e6e4; --ok:#e6e6e4; --danger:#ff6b6b;
+    --shadow: 0 0 0 1px rgb(255 255 255 / .06); --shadow-lg: 0 12px 32px rgb(0 0 0 / .5), 0 0 0 1px rgb(255 255 255 / .08); }
 }
 * { box-sizing:border-box; }
-html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-font-smoothing:antialiased; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-font-smoothing:antialiased; }
 button, select, input, textarea { font:inherit; color:inherit; }
 a { color:var(--accent); text-decoration:none; }
 a > button { color:var(--ink); }
@@ -80,3 +81,21 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; 
 .donate-btn { border-color:color-mix(in srgb, var(--accent) 30%, var(--line)); color:var(--accent); background:color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .donate-btn .ic { color:var(--accent); }
 .donate-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+
+/* ---------- Notion-like finish ---------- */
+.ic { stroke-width:1.75; }
+button { border-radius:6px; box-shadow:none; }
+button.primary { background:var(--accent); box-shadow:none; }
+button.primary:hover:not(:disabled) { background:var(--accent); filter:brightness(.94); }
+.brand { font-weight:650; }
+.brand b { background:none; -webkit-background-clip:initial; background-clip:initial; color:var(--accent); font-weight:650; }
+.topbar { background:var(--panel); backdrop-filter:none; }
+.group { background:transparent; border:1px solid var(--line); border-radius:7px; }
+.group button.active { background:var(--panel-2); box-shadow:none; border-color:transparent; }
+.netbtn { background:transparent; border:1px solid var(--line); color:var(--ink); font-weight:500; border-radius:6px; }
+.netbtn .ic { color:var(--ink); }
+.netbtn:hover:not(:disabled) { background:var(--panel-2); }
+.netbtn.bad { color:var(--danger); border-color:var(--danger); background:transparent; }
+.donate-btn { background:transparent; border-color:color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.toast { border-radius:6px; }
+@media (prefers-color-scheme: dark) { .brand img { filter: invert(1) hue-rotate(180deg) brightness(1.1); } }

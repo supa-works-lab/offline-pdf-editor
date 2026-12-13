@@ -29,7 +29,7 @@ async function guard(btn, prog, fn) {
 
 // ---------- organise & merge ----------
 const org = { files: [], pages: [], dragFrom: null };
-const COLORS = ['#c8283a', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4b5563'];
+const COLORS = ['#e03e3e', '#37352f', '#f08c8c', '#787774', '#a32727', '#b4b3af', '#c96a6a', '#55534e']; // red and gray shades only (two-colour design)
 const orgProg = progress($('#orgProg'));
 let thumbIO;
 dropZone($('#orgDrop'), { onFiles: addOrgFiles });
