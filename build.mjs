@@ -63,7 +63,19 @@ fs.writeFileSync(path.join(out, 'THIRD_PARTY_LICENSES.txt'), txt);
 copy(path.join(root, 'LICENSE'), 'LICENSE.txt');
 copy(path.join(root, 'SECURITY.md'), 'SECURITY.txt');
 
+// Tesseract.js imports its whole package.json (scripts, repo and CDN fields) only to read its version.
+// Hand it just the version so no URLs from that file end up in the bundle.
+const tesseractPkgSlim = {
+  name: 'tesseract-pkg-slim',
+  setup(b) {
+    b.onLoad({ filter: /tesseract\.js[\\/]package\.json$/ }, (args) => {
+      const pkg = JSON.parse(fs.readFileSync(args.path, 'utf8'));
+      return { contents: JSON.stringify({ version: pkg.version, dependencies: { 'tesseract.js-core': pkg.dependencies['tesseract.js-core'] } }), loader: 'json' };
+    });
+  },
+};
 const opts = {
+  plugins: [tesseractPkgSlim],
   bundle: true,
   format: 'esm',
   target: 'chrome120',
@@ -91,4 +103,29 @@ if (watch) {
 } else {
   await esbuild.build(opts);
   await esbuild.build(csOpts);
+  stripCdnDefaults();
+}
+
+// Tesseract.js ships fallback URLs pointing at a CDN (jsdelivr) for its worker, core and language
+// data. We always pass local paths, so those defaults are never used, but Chrome Web Store review
+// treats any CDN script URL in a Manifest V3 package as remotely hosted code. Rewrite them to an
+// inert local path so the package contains no remote code references at all.
+function stripCdnDefaults() {
+  const CDN = /https?:\/\/cdn\.jsdelivr\.net\/npm\//g;
+  let n = 0;
+  (function walk(d) {
+    for (const f of fs.readdirSync(d)) {
+      const p = path.join(d, f);
+      if (fs.statSync(p).isDirectory()) { walk(p); continue; }
+      if (!/\.(m?js)$/.test(f)) continue;
+      const t = fs.readFileSync(p, 'utf8');
+      // also tesseract's embedded package.json fields naming CDNs (not URLs, but avoid any doubt)
+      const PKG = /unpkg:"dist\/tesseract\.min\.js",jsdelivr:"dist\/tesseract\.min\.js",/g;
+      if (!CDN.test(t) && !PKG.test(t)) continue;
+      CDN.lastIndex = 0; PKG.lastIndex = 0;
+      fs.writeFileSync(p, t.replace(CDN, '/vendor/tesseract/no-remote/').replace(PKG, ''));
+      n++;
+    }
+  })(out);
+  if (n) console.log(`removed CDN fallback URLs from ${n} file(s)`);
 }

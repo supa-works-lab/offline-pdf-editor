@@ -19,6 +19,9 @@ for (const f of files) {
 }
 const text = files.filter((f) => /\.(js|html|json|css)$/.test(f)).map((f) => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
 if (/example\.com/.test(JSON.stringify(man)) || /https?:\/\/[a-z-]+\.example\.com/.test(text)) problems.push('placeholder example.com domain in the bundle');
+const allJs = files.filter((f) => /\.(m?js|html)$/.test(f)).map((f) => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
+const remote = allJs.match(/https?:\/\/(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh|cdn\.skypack\.dev|[a-z0-9.-]*googleapis\.com|[a-z0-9.-]*gstatic\.com|tessdata\.projectnaptha\.com)[^"'`\s)]*/g);
+if (remote) problems.push('remote code URL in the bundle (Web Store rejects this): ' + [...new Set(remote)].slice(0, 5).join(', '));
 if (/localhost:87/.test(text)) problems.push('test-only localhost URL in the bundle');
 if (man.externally_connectable) problems.push('manifest has externally_connectable (no website may message the extension)');
 

@@ -49,6 +49,10 @@ Load `dist/` with **chrome://extensions → Developer mode → Load unpacked**.
 
 Set `"repository"` in `package.json` (or `SOURCE_URL=... npm run build`) so the start screen links to the public source code, as the AGPL expects for distributed copies.
 
+## Privacy
+
+See [PRIVACY.md](PRIVACY.md). In short: documents never leave the device, nothing is collected.
+
 ## Usage statistics (on the user's profile only)
 
 `src/lib/usage.js` keeps simple counts in `chrome.storage.sync` with a local copy: install date, last-used date, days used, files opened and a count per tool. No file names or document data. They survive reinstalls and follow the user's Chrome profile when Chrome Sync is on, and are shown in Settings → Your usage with a Reset button. The extension never sends them anywhere.
