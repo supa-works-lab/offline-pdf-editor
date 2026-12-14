@@ -8,7 +8,7 @@ Offline PDF Editor processes your PDF files only on your own device. It does not
 
 ## Who we are
 
-Offline PDF Editor is published by **Supa Works LLC**, 1111B S Governors Ave STE 47896, Dover, DE 19904 ("we"). Contact: [support@supaworks.xyz](mailto:support@supaworks.xyz). The source code is public under the GNU AGPL-3.0 at https://github.com/supa-works-lab/offline-pdf-editor.
+Offline PDF Editor is published by **Supa Works LLC**, 1111B S Governors Ave STE 47896, Dover, DE 19904 ("we"). Contact: [support@supaworks.xyz](mailto:support@supaworks.xyz). The source code is public under the GNU AGPL-3.0 at https://github.com/zorro-dev-labs/offline-pdf-editor.
 
 ## Your documents
 

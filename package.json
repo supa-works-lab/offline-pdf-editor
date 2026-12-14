@@ -1,6 +1,6 @@
 {
   "name": "offline-pdf-editor",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -15,11 +15,11 @@
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/supa-works-lab/offline-pdf-editor.git"
+    "url": "git+https://github.com/zorro-dev-labs/offline-pdf-editor.git"
   },
-  "homepage": "https://github.com/supa-works-lab/offline-pdf-editor#readme",
+  "homepage": "https://github.com/zorro-dev-labs/offline-pdf-editor#readme",
   "bugs": {
-    "url": "https://github.com/supa-works-lab/offline-pdf-editor/issues"
+    "url": "https://github.com/zorro-dev-labs/offline-pdf-editor/issues"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

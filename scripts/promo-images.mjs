@@ -57,7 +57,7 @@ const social = `<html><head><style>${css}</style></head><body style="width:1280p
   <div style="display:flex;gap:10px;margin-top:30px">${chip(I.device, '0 uploads', 16)}${chip(I.wifi, 'Works offline', 16)}${chip(I.eye, 'No tracking', 16)}${chip(I.code, 'AGPL-3.0', 16)}</div>
 </div>
 <div style="position:absolute;left:740px;top:120px;width:480px">${art}</div>
-<div style="position:absolute;left:80px;right:80px;bottom:56px;border-top:1.5px solid ${LINE};padding-top:16px;font-size:15px;color:${MUTED};display:flex;justify-content:space-between"><span>github.com/supa-works-lab/offline-pdf-editor</span><span>Manifest V3 · MuPDF · pdf.js · Tesseract</span></div>
+<div style="position:absolute;left:80px;right:80px;bottom:56px;border-top:1.5px solid ${LINE};padding-top:16px;font-size:15px;color:${MUTED};display:flex;justify-content:space-between"><span>github.com/zorro-dev-labs/offline-pdf-editor</span><span>Manifest V3 · MuPDF · pdf.js · Tesseract</span></div>
 </body></html>`;
 
 const br = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
