@@ -1,0 +1,38 @@
+/* Guide pages (built by scripts/build-guides.mjs). Loaded after site.css. */
+.guide { max-width: 800px; padding-top: 28px; padding-bottom: 64px; }
+.guide section { padding: 0; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--red); }
+.g-head h1 { font-size: clamp(32px, 4.6vw, 46px); letter-spacing: -0.03em; }
+.g-lead { font-size: 20px; color: var(--ink); margin-top: 18px; }
+.g-meta { font-size: 14px; color: var(--muted); margin-top: 14px; }
+.shot { margin: 28px 0; }
+.shot img { width: 100%; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .06); }
+.hero-shot { margin-top: 32px; }
+.g-body h2 { font-size: clamp(24px, 3vw, 30px); margin: 48px 0 14px; }
+.g-body h3 { font-size: 20px; margin: 30px 0 8px; }
+.g-body p, .g-body ul, .g-body ol { margin: 0 0 16px; }
+.g-body li { margin-bottom: 6px; }
+.g-body ol { padding-left: 24px; }
+.g-body strong { color: var(--ink-strong); }
+.g-body code { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .9em; }
+.g-body table { width: 100%; border-collapse: collapse; margin: 0 0 20px; font-size: 16px; }
+.g-body th, .g-body td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.g-body th { background: var(--soft); color: var(--ink-strong); }
+.note { border-left: 3px solid var(--red); background: var(--red-soft); border-radius: 0 10px 10px 0; padding: 14px 18px; margin: 20px 0; }
+.note p:last-child { margin-bottom: 0; }
+.g-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; border: 1px solid var(--line); background: var(--soft); border-radius: var(--radius); padding: 20px 24px; margin: 32px 0; }
+.g-cta b { display: block; color: var(--ink-strong); font-size: 18px; }
+.g-cta span { display: block; color: var(--muted); font-size: 15px; max-width: 30em; }
+.g-related h2, .hub-sec h2 { font-size: 24px; margin: 48px 0 16px; }
+.g-related ul, .hub-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.g-related a, .hub-list a { display: block; height: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; text-decoration: none; color: var(--ink); transition: border-color .15s, transform .15s; }
+.g-related a:hover, .hub-list a:hover { border-color: var(--red); transform: translateY(-1px); }
+.g-related b, .hub-list b { display: block; color: var(--ink-strong); margin-bottom: 4px; }
+.g-related span, .hub-list span { display: block; font-size: 15px; color: var(--muted); }
+.hub { max-width: 960px; }
+@media (max-width: 700px) {
+  .g-related ul, .hub-list { grid-template-columns: 1fr; }
+  .g-lead { font-size: 18px; }
+}

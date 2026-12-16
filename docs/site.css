@@ -86,6 +86,8 @@ section { padding: 88px 0; }
 .show-text ul { margin: 18px 0 0; padding: 0; list-style: none; }
 .show-text li { position: relative; padding-left: 28px; margin: 8px 0; }
 .show-text li::before { content: ""; position: absolute; left: 4px; top: 7px; width: 12px; height: 7px; border-left: 2px solid var(--red); border-bottom: 2px solid var(--red); transform: rotate(-45deg); }
+.show-text a { color: inherit; text-decoration-color: rgb(224 62 62 / .5); text-decoration-thickness: 1.5px; }
+.show-text a:hover { color: var(--red); }
 .frame { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: 0 24px 60px rgb(55 53 47 / .12), 0 2px 6px rgb(55 53 47 / .06); background: #fff; }
 .frame-bar { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--soft); }
 .frame-bar i { width: 10px; height: 10px; border-radius: 50%; background: #dcdad5; }

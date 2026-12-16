@@ -8,7 +8,8 @@
     "watch": "node build.mjs --watch",
     "test": "node test/unit-contentedit.mjs && node test/unit-mupdf.mjs && node test/unit-chromepdf.mjs && node test/e2e.mjs",
     "package": "node build.mjs && cd dist && zip -qr ../offline-pdf-editor.zip .",
-    "package:store": "node scripts/package-store.mjs"
+    "package:store": "node scripts/package-store.mjs",
+    "guides": "node scripts/build-guides.mjs"
   },
   "keywords": [],
   "author": "",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "lucide-static": "^1.91.0",
+    "marked": "^18.4.2",
     "puppeteer-core": "^26.1.0"
   },
   "type": "module"
