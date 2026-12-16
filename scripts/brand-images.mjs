@@ -1,9 +1,9 @@
 // Repository branding: README wordmarks (light and dark) and a 500x500 product icon, from the line logo.
-//   node scripts/brand-images.mjs [outdir]   (default docs/assets)
+//   node scripts/brand-images.mjs [outdir]   (default assets/brand)
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
-const out = process.argv[2] || root + '/docs/assets';
+const out = process.argv[2] || root + '/assets/brand';
 const logo = fs.readFileSync(root + '/src/icons/logo.svg', 'utf8');
 const word = (ink, red, bg) => `<html><body style="margin:0;background:${bg};"><div id="w" style="display:inline-flex;align-items:center;gap:18px;padding:10px 14px;font-family:Inter,'Segoe UI',system-ui,sans-serif;color:${ink}">
   <span style="width:64px;height:64px;display:block">${logo.replace(/#37352f/g, ink).replace(/#e03e3e/g, red).replace('width="26" height="26"', 'width="64" height="64"')}</span>
