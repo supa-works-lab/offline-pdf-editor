@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.png">
-    <img src="docs/assets/wordmark-light.png" alt="Offline PDF Editor" width="440">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/wordmark-dark.png">
+    <img src="assets/brand/wordmark-light.png" alt="Offline PDF Editor" width="440">
   </picture>
 </p>
 
@@ -12,6 +12,8 @@
 A Chrome extension (Manifest V3) that views, edits, annotates, fills, signs, merges, splits, compresses, OCRs, redacts and password-protects PDFs **entirely on the user's device**. No document, page or byte is uploaded anywhere.
 
 Free and open source under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)). Every feature is free: no trial, no paid tier, no licence keys and no donation prompts.
+
+Website: [pdf-editor.one](https://pdf-editor.one/). Its source, including the guides, lives in [zorro-dev-labs/pdf-editor-site](https://github.com/zorro-dev-labs/pdf-editor-site).
 
 ## Features
 

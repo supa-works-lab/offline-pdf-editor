@@ -1,4 +1,5 @@
-// Screenshots of the real extension for the website guides (docs/guides/img/).
+// Screenshots of the real extension for the website guides. They go into guides/img/ of the
+// website repo (zorro-dev-labs/pdf-editor-site), expected next to this checkout; set SITE_DIR otherwise.
 // Run after `npm run build` and `node scripts/guide-fixtures.mjs <fixtures>`:
 //   node scripts/guide-images.mjs <fixtures> [only-shot-name ...]
 import puppeteer from 'puppeteer-core';
@@ -7,7 +8,7 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const ext = process.env.EXT_DIR || path.join(root, 'dist'); // EXT_DIR: a build of a branch with unreleased tools
-const out = path.join(root, 'docs/guides/img');
+const out = path.join(process.env.SITE_DIR || path.join(root, '../pdf-editor-site'), 'guides/img');
 const [fx, ...only] = process.argv.slice(2);
 const F = (n) => path.join(fx, n);
 fs.mkdirSync(out, { recursive: true });
