@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline PDF Editor: edit PDFs without uploading them</title>
+<meta name="description" content="A free PDF editor for Chrome that runs entirely on your device. Edit text, sign, fill forms, merge, compress, OCR, redact and password-protect PDFs. Nothing is uploaded, and it works offline.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="assets/site/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/site/icon-128.png">
+<link rel="stylesheet" href="site.css">
+<!-- SITE_URL: update these four absolute URLs if the site moves to its own domain -->
+<link rel="canonical" href="https://zorro-dev-labs.github.io/offline-pdf-editor/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Offline PDF Editor: edit PDFs without uploading them">
+<meta property="og:description" content="A free PDF editor for Chrome that runs on your own computer. Nothing uploaded, works offline, no tracking.">
+<meta property="og:url" content="https://zorro-dev-labs.github.io/offline-pdf-editor/">
+<meta property="og:image" content="https://zorro-dev-labs.github.io/offline-pdf-editor/assets/site/og-1200.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Offline PDF Editor",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Chrome",
+  "description": "A free PDF editor for Chrome that runs entirely on your device: edit, sign, fill, merge, split, compress, OCR, redact and password-protect PDFs. Nothing is uploaded.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "publisher": { "@type": "Organization", "name": "Zorro Dev Labs LLC" }
+}
+</script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i-shield" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></g>
+    <g id="i-cloud-off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 20 20"/><path d="M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2"/><path d="M21.5 15.5A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 9 5c-.6 0-1.2.1-1.7.2"/></g>
+    <g id="i-wifi-off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M10.7 5c4-.4 8.1.9 11.3 3.8"/><path d="M16.9 11.3a10 10 0 0 1 2.2 1.7"/><path d="M5 13a10 10 0 0 1 5.2-2.8"/><path d="m2 2 20 20"/></g>
+    <g id="i-eye-off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-2.4 3.4"/><path d="M6.6 6.6C4.3 8 2.7 10.2 2 12c1 2.5 5 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></g>
+    <g id="i-tag" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/></g>
+    <g id="i-pen" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></g>
+    <g id="i-layers" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></g>
+    <g id="i-lock" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></g>
+    <g id="i-zap" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></g>
+    <g id="i-cpu" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></g>
+    <g id="i-check-list" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></g>
+    <g id="i-chrome" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="M21.2 8H12M3.9 6.1 8.5 14M10.9 21.9 15.5 14"/></g>
+    <g id="i-briefcase" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></g>
+    <g id="i-scale" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 21h10M3 7h18M6 7l-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/></g>
+    <g id="i-user" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></g>
+  </defs>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/site/logo.svg" alt="" width="28" height="28"><span>Offline <em>PDF</em> Editor</span></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#video">Demo</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-primary btn-small js-install" href="#get">Get it free</a>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="pill"><svg viewBox="0 0 24 24"><use href="#i-shield"/></svg><b>100% local</b> · Nothing is ever uploaded</span>
+      <h1>Edit PDFs without <span class="mark">sending them anywhere.</span></h1>
+      <p class="lead">A free PDF editor for Chrome. Edit text, sign, fill forms, merge, compress, OCR, redact and password-protect PDFs, all on your own computer, even with no internet connection.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary js-install" href="#get"><svg viewBox="0 0 24 24"><use href="#i-chrome"/></svg><span class="js-install-label">Add to Chrome, it's free</span></a>
+        <a class="btn btn-ghost" href="#video">Watch the 50-second demo</a>
+      </div>
+      <p class="cta-note js-install-note">Every feature is free. No trial, no account, no ads.</p>
+      <ul class="chips">
+        <li><svg viewBox="0 0 24 24"><use href="#i-cloud-off"/></svg>0 uploads</li>
+        <li><svg viewBox="0 0 24 24"><use href="#i-wifi-off"/></svg>Works offline</li>
+        <li><svg viewBox="0 0 24 24"><use href="#i-eye-off"/></svg>No tracking</li>
+        <li><svg viewBox="0 0 24 24"><use href="#i-tag"/></svg>100% free</li>
+      </ul>
+    </div>
+    <div class="hero-art"><img src="assets/site/hero.svg" alt="A laptop editing a document, with the upload cloud and Wi-Fi crossed out" width="560" height="420"></div>
+  </div>
+</section>
+
+<div class="proof">
+  <div class="wrap">
+    <div class="stat"><strong>0</strong><span>files uploaded, ever. There is no server to upload to.</span></div>
+    <div class="stat"><strong>0</strong><span>external requests, shown live by a counter in the editor.</span></div>
+    <div class="stat"><strong>Offline</strong><span>Every feature works with Wi-Fi switched off.</span></div>
+    <div class="stat"><strong>$0</strong><span>No trial, no paid tier, no account, no ads.</span></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">What it does</span>
+      <h2>A full PDF editor, not just a viewer</h2>
+      <p>Change the document itself: its text, pages, images and security. Everything you would normally upload to a website, done on your device instead.</p>
+    </div>
+
+    <div class="show">
+      <div class="show-text">
+        <h3>Edit the PDF's own text</h3>
+        <p>Click a line and retype it. The old text is removed from the file, and your new text reuses the document's own font when it has the letters.</p>
+        <ul>
+          <li>Fix typos, names, dates and amounts</li>
+          <li>Move, delete or extract images</li>
+          <li>Highlight, add text, draw and insert pictures</li>
+          <li>Sign by drawing or typing, and fill in forms</li>
+        </ul>
+      </div>
+      <div class="frame"><div class="frame-bar"><i></i><i></i><i></i></div><img src="assets/site/screenshot-3-edit-text.png" alt="Editing a line of text directly in a PDF" width="1280" height="800" loading="lazy"></div>
+    </div>
+
+    <div class="show flip">
+      <div class="show-text">
+        <h3>Redaction that really removes things</h3>
+        <p>Drag boxes over anything sensitive. The text, images and drawings underneath are deleted from the file, not just covered up, and the rest of the page stays real, selectable text.</p>
+        <ul>
+          <li>Password protection with AES-256 encryption</li>
+          <li>Optionally block copying or printing</li>
+          <li>Open password-protected PDFs</li>
+          <li>Remove metadata and hidden leftovers</li>
+        </ul>
+      </div>
+      <div class="frame"><div class="frame-bar"><i></i><i></i><i></i></div><img src="assets/site/screenshot-4-redact-and-tools.png" alt="Redaction mode with a box over a line of text, and the tools panel" width="1280" height="800" loading="lazy"></div>
+    </div>
+
+    <div class="show">
+      <div class="show-text">
+        <h3>Merge, split and tidy up pages</h3>
+        <p>Combine files, drag pages into order, rotate or delete them, and download the result as one PDF. Or break a long document into several.</p>
+        <ul>
+          <li>Images to PDF, and pages to PNG, JPG or WebP</li>
+          <li>Compress large scans while keeping text sharp</li>
+          <li>OCR makes scanned PDFs searchable (English)</li>
+          <li>Batch tools for many files at once</li>
+        </ul>
+      </div>
+      <div class="frame"><div class="frame-bar"><i></i><i></i><i></i></div><img src="assets/site/screenshot-5-merge-organise.png" alt="Merging pages from two PDFs into one" width="1280" height="800" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Everything included</span>
+      <h2>Every tool, free</h2>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-pen"/></svg></div>
+        <h3>Edit</h3>
+        <ul><li>Edit existing text</li><li>Move or delete images</li><li>Highlight, draw, add text</li><li>Sign and fill forms</li></ul>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-layers"/></svg></div>
+        <h3>Organise</h3>
+        <ul><li>Merge files</li><li>Reorder, rotate, insert, delete</li><li>Extract or split pages</li><li>Images to PDF and back</li></ul>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg></div>
+        <h3>Protect</h3>
+        <ul><li>True redaction</li><li>AES-256 passwords</li><li>Block copy or print</li><li>Remove metadata</li></ul>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-zap"/></svg></div>
+        <h3>Optimise</h3>
+        <ul><li>Compress PDFs</li><li>OCR scanned pages</li><li>Clean up unused data</li><li>Batch processing</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Private by design</span>
+      <h2>Your files never leave your device</h2>
+      <p>Most online PDF tools upload your document to someone else's server. Offline PDF Editor has no server. The work happens in your browser, on your computer.</p>
+    </div>
+    <div class="privacy-grid">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-cpu"/></svg></div>
+        <div><h3>Processed locally, every time</h3><p>Editing, OCR, redaction, compression and passwords all run inside your browser. Contracts, HR files and client data stay on your computer.</p></div>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg></div>
+        <div><h3>Blocked from the internet by design</h3><p>The extension's security policy only lets it load its own bundled files, so it cannot send a document out, even by mistake.</p></div>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-eye-off"/></svg></div>
+        <div><h3>No account, no tracking</h3><p>No sign-up, no analytics and no ads. The extension collects no personal data, which keeps it GDPR-friendly and privacy reviews simple.</p></div>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-check-list"/></svg></div>
+        <div><h3>Easy for IT to approve</h3><p>Minimal permissions, nothing to host, nothing to configure. Admins can check the permissions and watch the network counter before rolling it out.</p></div>
+      </div>
+    </div>
+    <div class="callout">
+      <svg viewBox="0 0 24 24"><use href="#i-shield"/></svg>
+      <p><b>Don't take our word for it.</b> The editor shows a live <span class="counter"><svg viewBox="0 0 24 24"><use href="#i-shield"/></svg>0 external requests</span> counter that logs every request leaving your device. It stays at zero. Or switch off your Wi-Fi and keep working: nothing changes.</p>
+    </div>
+  </div>
+</section>
+
+<section id="video" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">See it work</span>
+      <h2>Recorded with the internet switched off</h2>
+      <p>Edit text, redact, sign and merge in under a minute, with no connection at all.</p>
+    </div>
+    <div class="video frame">
+      <video controls preload="none" playsinline poster="assets/site/promo-poster.png" width="1920" height="1080">
+        <source src="assets/site/promo.mp4" type="video/mp4">
+      </video>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Who it's for</span>
+      <h2>For documents that shouldn't be uploaded</h2>
+    </div>
+    <div class="who">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-briefcase"/></svg></div>
+        <h3>Teams and companies</h3>
+        <p>Contracts, invoices and HR files stay on the employee's computer, with nothing to add to your list of data processors.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-scale"/></svg></div>
+        <h3>Legal, finance and health</h3>
+        <p>Redact for real before sharing, and password-protect files with AES-256, without a third party ever seeing them.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg></div>
+        <h3>Everyone else</h3>
+        <p>Sign a lease, fill in a tax form or merge scanned receipts, without handing your ID or bank details to a website.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap">
+    <div class="section-head"><span class="eyebrow">FAQ</span><h2>Questions</h2></div>
+    <div class="faq">
+      <details open>
+        <summary>Is it really free?</summary>
+        <p>Yes. Every feature is free, with no trial, no paid tier, no account and no ads.</p>
+      </details>
+      <details>
+        <summary>Does it work without an internet connection?</summary>
+        <p>Yes. Once it is installed, every feature works fully offline, including OCR, compression and redaction.</p>
+      </details>
+      <details>
+        <summary>How can I check that nothing is uploaded?</summary>
+        <p>The editor shows a live counter of every network request leaving your device, and it stays at 0. You can also disconnect from the internet and keep working. The extension's security policy only allows it to load its own bundled files.</p>
+      </details>
+      <details>
+        <summary>Where are my files kept?</summary>
+        <p>Only on your computer. Recently opened files and unsaved drafts are kept in your browser's private storage for this extension, so you can recover work. You can delete them at any time in Settings, and uninstalling removes them.</p>
+      </details>
+      <details>
+        <summary>Can it edit the text that is already in a PDF?</summary>
+        <p>Yes. Click a line and retype it. The original text is removed from the file, and your text reuses the document's font when the font has the letters you type.</p>
+      </details>
+      <details>
+        <summary>Is the redaction real?</summary>
+        <p>Yes. Text, images and drawings under the redaction boxes are deleted from the file itself, not hidden behind a black box. The rest of the page stays real, selectable text.</p>
+      </details>
+      <details>
+        <summary>Can it be my default PDF viewer?</summary>
+        <p>If you want. PDFs you open in Chrome can appear in Offline PDF Editor. This is off by default, and Chrome only asks for permission when you switch it on.</p>
+      </details>
+      <details>
+        <summary>Which languages does OCR support?</summary>
+        <p>OCR currently recognises English text.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="final" id="get">
+  <div class="wrap">
+    <h2>Keep your PDFs on your computer.</h2>
+    <p>Install Offline PDF Editor in Chrome and edit your next PDF without uploading it anywhere.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary js-install" href="#get"><svg viewBox="0 0 24 24"><use href="#i-chrome"/></svg><span class="js-install-label">Add to Chrome, it's free</span></a>
+    </div>
+    <p class="cta-note js-install-note">Free on the Chrome Web Store.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Zorro Dev Labs LLC</span>
+    <nav aria-label="Footer">
+      <a href="privacy-policy.html">Privacy policy</a>
+      <a href="mailto:support@zorrolabs.dev">Support</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  // Set this to the Chrome Web Store listing URL once the extension is approved.
+  // While it is empty, the install buttons say "Coming soon".
+  var STORE_URL = "";
+  if (STORE_URL) {
+    document.querySelectorAll(".js-install").forEach(function (a) { a.href = STORE_URL; a.rel = "noopener"; });
+  } else {
+    document.querySelectorAll(".js-install-label").forEach(function (s) { s.textContent = "Coming soon to the Chrome Web Store"; });
+    document.querySelectorAll(".js-install-note").forEach(function (p) { p.textContent = "Free, every feature. In review with the Chrome Web Store now."; });
+  }
+</script>
+</body>
+</html>
