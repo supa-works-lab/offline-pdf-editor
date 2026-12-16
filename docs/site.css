@@ -160,3 +160,29 @@ footer a:hover { color: var(--red); }
   footer nav { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+
+/* comparison */
+.compare-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.compare { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 15.5px; }
+.compare th, .compare td { padding: 16px 18px; text-align: center; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.compare tbody tr:last-child th, .compare tbody tr:last-child td { border-bottom: 0; }
+.compare thead th { font-size: 15px; font-weight: 600; color: var(--ink-strong); line-height: 1.3; }
+.compare thead small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.compare tbody th { text-align: left; font-weight: 500; color: var(--ink-strong); width: 26%; }
+.compare th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
+.compare .us { color: var(--red); }
+.compare td:nth-child(2), .compare th.us { background: #fdf2f2; }
+.compare svg { width: 22px; height: 22px; margin: 0 auto; }
+.compare .y svg { color: #2f9e5b; }
+.compare td:nth-child(2).y svg { color: var(--red); }
+.compare .n svg { color: #b9b7b1; }
+.compare .t { color: var(--muted); font-size: 14.5px; }
+.compare .t b { color: var(--red); }
+.fine { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.swipe { display: none; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+@media (max-width: 600px) {
+  .compare { min-width: 600px; font-size: 14px; }
+  .compare th, .compare td { padding: 12px 10px; }
+  .compare tbody th { width: 128px; }
+  .swipe { display: block; }
+}
