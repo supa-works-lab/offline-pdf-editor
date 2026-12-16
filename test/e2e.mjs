@@ -88,7 +88,7 @@ const server = http.createServer((req, res) => {
 }).listen(8766);
 
 const browser = await puppeteer.launch({
-  executablePath: '/usr/bin/google-chrome', headless: 'new',
+  executablePath: process.env.BROWSER_BIN || '/usr/bin/google-chrome', headless: 'new',
   args: ['--no-sandbox', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--window-size=1400,1000'],
   defaultViewport: { width: 1400, height: 950 },
 });

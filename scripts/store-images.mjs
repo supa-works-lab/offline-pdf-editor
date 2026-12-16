@@ -10,7 +10,7 @@ const ext = path.join(root, 'dist');
 const [out, pdf, cmpA, cmpB] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--hide-scrollbars'], defaultViewport: { width: 1280, height: 800 } });
+const b = await puppeteer.launch({ executablePath: process.env.BROWSER_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--hide-scrollbars'], defaultViewport: { width: 1280, height: 800 } });
 const id = new URL((await b.waitForTarget((t) => t.type() === 'service_worker')).url()).host;
 const url = (p) => `chrome-extension://${id}/${p}`;
 const p = await b.newPage();
