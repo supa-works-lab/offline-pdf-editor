@@ -8,7 +8,7 @@ Offline PDF Editor processes your PDF files only on your own device. It does not
 
 ## Who we are
 
-Offline PDF Editor is published by **Supa Works LLC**, 1111B S Governors Ave STE 47896, Dover, DE 19904 ("we"). Contact: [support@supaworks.xyz](mailto:support@supaworks.xyz). The source code is public under the GNU AGPL-3.0 at https://github.com/zorro-dev-labs/offline-pdf-editor.
+Offline PDF Editor is published by **Zorro Dev Labs LLC**, 1111B S Governors Ave STE 47896, Dover, DE 19904 ("we"). Contact: [support@zorrolabs.dev](mailto:support@zorrolabs.dev). The source code is public under the GNU AGPL-3.0 at https://github.com/zorro-dev-labs/offline-pdf-editor.
 
 ## Your documents
 
@@ -34,7 +34,7 @@ None. We do not collect personally identifiable information, health, financial, 
 
 ## Your rights (GDPR and similar laws)
 
-Since we hold no personal data from your use of the extension, there is nothing for us to access, correct or delete on your behalf. You can delete everything the extension stores in Settings → Stored data, or by uninstalling it. For questions, contact [support@supaworks.xyz](mailto:support@supaworks.xyz).
+Since we hold no personal data from your use of the extension, there is nothing for us to access, correct or delete on your behalf. You can delete everything the extension stores in Settings → Stored data, or by uninstalling it. For questions, contact [support@zorrolabs.dev](mailto:support@zorrolabs.dev).
 
 ## Children
 
