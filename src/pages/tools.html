@@ -17,6 +17,7 @@
     <a href="#compress" data-icon="minimize-2">Compress</a>
     <a href="#toimages" data-icon="image-down">PDF to images</a>
     <a href="#ocr" data-icon="scan-text">OCR (searchable PDF)</a>
+    <a href="#compare" data-icon="git-compare">Compare two PDFs</a>
     <a href="#batch" data-icon="layers">Batch</a>
     <div class="nav-note" data-icon="shield-check">Files are processed in this tab. Nothing is uploaded.</div>
   </nav>
@@ -105,6 +106,38 @@
       </div>
       <div class="progress" id="ocrProg" hidden><div class="bar"></div><span class="label"></span></div>
       <p id="ocrResult"></p>
+    </section>
+
+    <section data-tool="compare" hidden>
+      <h2>Compare two PDFs</h2>
+      <p class="muted">See what changed between two versions of a document: every word added or removed, side by side, and a visual overlay for changes in pictures and layout.</p>
+      <div class="cv-pick">
+        <div class="dropzone" id="cvADrop"><span class="dz-hint" data-icon="upload"><b>Original</b><span class="muted small">the older version</span></span><span class="cv-file"></span></div>
+        <div class="dropzone" id="cvBDrop"><span class="dz-hint" data-icon="upload"><b>Changed</b><span class="muted small">the newer version</span></span><span class="cv-file"></span></div>
+      </div>
+      <div class="progress" id="cvProg" hidden><div class="bar"></div><span class="label"></span></div>
+      <div id="cvView" hidden>
+        <div class="toolbar cv-bar">
+          <div class="seg"><label><input type="radio" name="cvMode" value="text" checked><span data-icon="columns-2">Text changes</span></label><label><input type="radio" name="cvMode" value="visual"><span data-icon="blend">Visual overlay</span></label></div>
+          <span id="cvSummary" class="cv-summary"></span>
+          <span class="spacer"></span>
+          <span id="cvNav" class="cv-nav"><span id="cvPos" class="muted small"></span><button id="cvPrev" class="icon-only" data-icon="arrow-up" title="Previous change (P)"></button><button id="cvNext" class="icon-only" data-icon="arrow-down" title="Next change (N)"></button></span>
+          <button id="cvSwap" data-icon="arrow-left-right" title="Swap original and changed">Swap</button>
+          <button id="cvReset">Start over</button>
+        </div>
+        <div id="cvText" class="cv-text">
+          <div class="cv-panes"><div id="cvPaneA" class="cv-pane"></div><div id="cvPaneB" class="cv-pane"></div></div>
+          <aside class="cv-side"><label class="cv-link"><input type="checkbox" id="cvLink" checked> Scroll together</label><div class="cv-legend"><span><i class="cv-del-sw"></i>Removed</span><span><i class="cv-add-sw"></i>Added</span></div><div id="cvList" class="cv-list"></div></aside>
+        </div>
+        <div id="cvVisual" class="cv-visual" hidden>
+          <div class="cv-ovbar"><button id="cvOvPrev" class="icon-only" data-icon="chevron-left" title="Previous page"></button>
+            <label>Original <select id="cvOvA"></select></label><label>Changed <select id="cvOvB"></select></label>
+            <button id="cvOvNext" class="icon-only" data-icon="chevron-right" title="Next page"></button>
+            <span class="cv-legend"><span><i class="cv-same-sw"></i>Same</span><span><i class="cv-del-sw"></i>Only in original</span><span><i class="cv-add-sw"></i>Only in changed</span></span></div>
+          <p id="cvOvInfo" class="muted small"></p>
+          <div class="cv-ovwrap"><canvas id="cvOvCanvas"></canvas></div>
+        </div>
+      </div>
     </section>
 
     <section data-tool="batch" hidden>

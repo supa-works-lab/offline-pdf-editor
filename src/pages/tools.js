@@ -4,6 +4,7 @@ import { mountNetLog, escapeHtml } from '../lib/netlog.js';
 import { runOp } from '../lib/pdfops.js';
 import { pdfToImages, ocrPdf } from '../lib/raster.js';
 import { zipSync } from 'fflate';
+import { mountCompare } from './compare.js';
 
 import { applyIcons } from '../lib/icons.js';
 import { noteActive, noteFileOpened, noteToolUsed } from '../lib/usage.js';
@@ -22,6 +23,7 @@ route();
 const readFile = async (f) => { noteFileOpened(); noteToolUsed('multi' + (location.hash || '#organize').slice(1).replace(/[^a-z]/gi, '').replace(/^./, (c) => c.toUpperCase())); return new Uint8Array(await f.arrayBuffer()); };
 const isPdf = (f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
 const zipFiles = (files) => zipSync(Object.fromEntries(files.map((f) => [f.name, [f.bytes, { level: /\.(png|jpe?g|webp)$/i.test(f.name) ? 0 : 6 }]])));
+mountCompare({ $, dropZone, toast, readFile, isPdf, escapeHtml, progress });
 async function guard(btn, prog, fn) {
   btn.disabled = true;
   try { await fn(); } catch (e) { console.error(e); toast(e.message || String(e), 'error', 6000); } finally { btn.disabled = false; prog.done(); }

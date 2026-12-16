@@ -31,6 +31,10 @@ Free and open source under the **GNU Affero General Public License v3.0** (see [
 | Merge, reorder, rotate, delete pages; split; images to PDF | pdf-lib (MIT) in a Web Worker |
 | Compress (recompresses images, keeps text as text) | pdf-lib + OffscreenCanvas in a Web Worker |
 | PDF to PNG/JPG/WebP; extract embedded images | pdf.js |
+| **Watermark** (text or image, diagonal or straight, opacity), **page numbers**, **header & footer** with date, file name and **Bates numbers**, live preview; non-Latin text via an embedded Unicode font | own layout + pdf-lib, MuPDF for Unicode |
+| **Crop** (drag a frame or trim white margins; optionally delete what is cut off) and **change page size** (A4, Letter, Legal, A3, A5; links and fields move with the content) | pdf-lib (+ MuPDF redaction) |
+| **Flatten** forms and annotations; **repair** damaged files (also automatic when a file will not open) | MuPDF |
+| **Compare two PDFs**: word-level differences side by side with a change list, plus a visual overlay of pixel differences | pdf.js + own diff |
 | OCR to searchable PDF (English, best effort) | Tesseract.js (Apache-2.0) |
 | Batch: compress, OCR, PDF to images or merge many files to a ZIP | all of the above |
 
@@ -68,11 +72,15 @@ src/pages/tools.*          multi-file and batch tools
 src/pages/options.*        takeover toggle, stored data, about
 src/lib/pdfops.worker.js   PDF worker: pdf-lib operations, and MuPDF loaded on demand
 src/lib/muops.js           MuPDF operations: redaction, protect/unlock, clean-up, Unicode text
+src/lib/pageops.js         stamps, crop and resize (pdf-lib); stamplayout.js shares stamp placement with the preview
+src/lib/textdiff.js        word diff for Compare (line pass, then words)
+src/pages/pagetools.js     watermark, page numbers, header & footer, crop, resize, flatten, repair dialogs
+src/pages/compare.js       Compare two PDFs
 src/lib/contentedit.js     content-stream tokenizer/interpreter for text and image editing
 src/lib/raster.js          rendering-based operations (to images, OCR, image extraction)
 src/lib/netlog.js          in-app network log
 scripts/                   icons, store and repository images, store packaging
-test/unit-*.mjs            unit tests: text/image editing, MuPDF operations, a Chrome-generated PDF
+test/unit-*.mjs            unit tests: text/image editing, MuPDF operations, a Chrome-generated PDF, stamps/crop/resize/flatten/repair/diff
 test/e2e.mjs               end-to-end checks in headless Chrome
 test/screens.mjs           screenshots of the start screen, viewer and tools
 ```

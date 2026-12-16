@@ -64,7 +64,31 @@ import y1 from 'lucide-static/icons/info.svg';
 import y2 from 'lucide-static/icons/tag.svg';
 import y3 from 'lucide-static/icons/file-image.svg';
 import y4 from 'lucide-static/icons/activity.svg';
+import z0 from 'lucide-static/icons/stamp.svg';
+import z1 from 'lucide-static/icons/list-ordered.svg';
+import z2 from 'lucide-static/icons/panel-top.svg';
+import z3 from 'lucide-static/icons/crop.svg';
+import z4 from 'lucide-static/icons/scaling.svg';
+import z5 from 'lucide-static/icons/layers-2.svg';
+import z6 from 'lucide-static/icons/git-compare.svg';
+import z7 from 'lucide-static/icons/arrow-left-right.svg';
+import z8 from 'lucide-static/icons/columns-2.svg';
+import z9 from 'lucide-static/icons/blend.svg';
+import z10 from 'lucide-static/icons/arrow-up.svg';
+import z11 from 'lucide-static/icons/arrow-down.svg';
 const ICONS = {
+  'stamp': z0,
+  'list-ordered': z1,
+  'panel-top': z2,
+  'crop': z3,
+  'scaling': z4,
+  'layers-2': z5,
+  'git-compare': z6,
+  'arrow-left-right': z7,
+  'columns-2': z8,
+  'blend': z9,
+  'arrow-up': z10,
+  'arrow-down': z11,
   'activity': y4,
   'eye': y0,
   'info': y1,
