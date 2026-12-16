@@ -6,6 +6,7 @@ import { unzlibSync } from 'fflate';
 import { PDFRef, PDFStream } from 'pdf-lib';
 import { editText, listImages, editImage } from './contentedit.js';
 import * as mupdfOps from './muops.js';
+import * as pageOps from './pageops.js';
 
 let muP;
 // a runtime URL, not a bundled import: the 10 MB WASM loads only when a MuPDF tool is used
@@ -42,6 +43,64 @@ const ops = {
   protect: viaMu('protect'),
   unlock: viaMu('unlock'),
   clean: viaMu('clean'),
+  flatten: viaMu('flatten'),
+  repair: viaMu('repair'),
+
+  /** Text stamps: watermark, page numbers, header/footer, Bates numbers. See pageops.planTextStamps. */
+  async stamp({ bytes, spec }) {
+    const doc = await load(bytes);
+    const idx = pageOps.stampPages(doc.getPageCount(), spec);
+    if (!idx.length) throw new Error('No pages to stamp.');
+    // a probe with the widest likely values tells whether Helvetica can write every stamp
+    const probe = spec.items.map((it) => pageOps.expandTemplate(it.text ?? '', { page: 0, total: 0, date: spec.date, file: spec.file, bates: spec.bates?.prefix ?? '' })).join('');
+    idx.forEach((i) => pageOps.isolateContent(doc, doc.getPage(i)));
+    if (pageOps.winAnsiOk(probe + (spec.bates?.suffix ?? ''))) {
+      const draws = pageOps.planTextStamps(doc, spec, await pageOps.helveticaMeasure(doc));
+      await pageOps.drawTextStampsPdfLib(doc, draws);
+      return saveClean(doc);
+    }
+    // other scripts: lay out with MuPDF's Unicode fonts and draw with MuPDF
+    const mu = await mupdf();
+    const draws = pageOps.planTextStamps(doc, spec, (text, size, bold) => mupdfOps.measureText(mu, text, size, { bold }));
+    const base = await saveClean(doc);
+    return mupdfOps.drawTexts(mu, {
+      bytes: base,
+      draws: draws.map((d) => { const a = (d.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return { pageIndex: d.pageIndex, trm: [c, s, -s, c, d.x, d.y], fs: d.size, fill: d.color, text: d.text, bold: d.bold, opacity: d.opacity }; }),
+    });
+  },
+  /** Image watermark. image: { bytes, type } (PNG or JPEG; other types are converted to PNG). */
+  async imageStamp({ bytes, image, opts }) {
+    const doc = await load(bytes);
+    let img;
+    if (image.type === 'image/jpeg') img = await doc.embedJpg(image.bytes);
+    else if (image.type === 'image/png') img = await doc.embedPng(image.bytes);
+    else {
+      const bmp = await createImageBitmap(new Blob([image.bytes], { type: image.type }));
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      img = await doc.embedPng(new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()));
+    }
+    const idx = pageOps.stampPages(doc.getPageCount(), opts);
+    idx.forEach((i) => pageOps.isolateContent(doc, doc.getPage(i)));
+    pageOps.drawImageStamps(doc, img, opts);
+    return saveClean(doc);
+  },
+  /** rect: fractions of the displayed page, origin top-left. removeOutside: really delete what is cut off. */
+  async crop({ bytes, pages, rect, removeOutside = false }) {
+    if (removeOutside) {
+      const { x, y, w, h } = rect;
+      const outside = [{ x: 0, y: 0, w: 1, h: y }, { x: 0, y: y + h, w: 1, h: 1 - y - h }, { x: 0, y, w: x, h }, { x: x + w, y, w: 1 - x - w, h }].filter((r) => r.w > 1e-4 && r.h > 1e-4);
+      if (outside.length) bytes = mupdfOps.redact(await mupdf(), { bytes, marks: pages.map((pageIndex) => ({ pageIndex, rects: outside })) });
+    }
+    const doc = await load(bytes);
+    pageOps.cropPages(doc, pages, rect);
+    return saveClean(doc);
+  },
+  async resize({ bytes, pages, size, margin }) {
+    const doc = await load(bytes);
+    pageOps.resizePages(doc, pages ?? doc.getPageIndices(), { size, margin });
+    return saveClean(doc);
+  },
   isEncrypted: async ({ bytes }) => mupdfOps.isEncrypted(await mupdf(), bytes),
   async listImages({ bytes, pageIndex }) {
     return listImages(await load(bytes), pageIndex);

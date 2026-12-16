@@ -10,6 +10,7 @@ import { runOp } from '../lib/pdfops.js';
 import { parseRanges } from '../lib/ui.js';
 import { zipSync } from 'fflate';
 import { toolDialog } from './tooldialog.js';
+import { pageTools, tryRepair } from './pagetools.js';
 import { noteActive, noteFileOpened, noteToolUsed } from '../lib/usage.js';
 noteActive();
 
@@ -38,7 +39,7 @@ window.PDFViewerApplication = { pdfViewer, eventBus }; // handy for debugging an
 const state = window.PDFViewerApplication.state = { pdf: null, bytes: null, name: 'document.pdf', draftId: null, dirty: false, redactions: new Map(), mode: ET.NONE, history: [], custom: null, textCache: new Map() };
 
 // ---------- open ----------
-async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist = true, keepView = null, dirty = false, protection } = {}) {
+async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist = true, keepView = null, dirty = false, protection, repaired = false } = {}) {
   try {
     exitCustom();
     if (!keepView) state.history = [];
@@ -85,6 +86,12 @@ async function openBytes(bytes, name = 'document.pdf', { draftId = null, persist
     if (persist) { saveDraft(state.draftId, copy, { name }).then(pruneDrafts).catch(() => {}); noteFileOpened(); }
   } catch (e) {
     console.error(e);
+    // a damaged file: try to rebuild it before giving up
+    if (!repaired && !keepView && bytes?.length && e?.name !== 'PasswordException') {
+      busy(true, 'This file looks damaged. Repairing…');
+      const fixed = await tryRepair(runOp, bytes).finally(() => busy(false));
+      if (fixed) { toast('This file was damaged. A repaired copy is open; save it to keep the fix.', 'ok', 7000); return openBytes(fixed, name, { draftId, persist, dirty: true, repaired: true }); }
+    }
     toast('Could not open this file: ' + (e.message || e), 'error', 6000);
   }
 }
@@ -510,7 +517,7 @@ if (window.parent === window) renderDefaultCta();
 // =====================================================================
 // In-editor tools: every change rewrites the open PDF and reloads it in place.
 // =====================================================================
-const busy = (on, text = 'Working…') => { $('#busy').hidden = !on; $('#busyText').textContent = text; };
+function busy(on, text = 'Working…') { $('#busy').hidden = !on; $('#busyText').textContent = text; }
 /** The open document as bytes, including form fields and annotations. pdf.js only needs to
  *  re-save when its annotation storage holds changes; otherwise the loaded bytes are current. */
 async function docBytes() {
@@ -876,6 +883,8 @@ const TOOLS = {
     } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
   },
 };
+
+Object.assign(TOOLS, pageTools({ state, cur, applyChange, runOp, opt, renderPage, toast, parseRanges, escapeHtml, baseName, toolDialog }));
 
 // ---------- helpers for the tool dialogs ----------
 /** A radio option card. `desc` may contain HTML (an inline input). */

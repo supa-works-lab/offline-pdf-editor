@@ -387,6 +387,82 @@ try {
   const dec = await waitDownload(/locked\.pdf$/);
   check('remove password', (await pdfText(dec)).num === 3);
 
+
+  // ---------- stamps, crop, resize, flatten, repair ----------
+  {
+    const w = await newPage(extUrl('viewer.html'));
+    await upload(w, '#dz', files.text);
+    await w.waitForSelector('.page[data-page-number="1"] canvas', { timeout: 15000 });
+    const texts = () => w.evaluate(async () => { const d = PDFViewerApplication.pdfViewer.pdfDocument; const out = []; for (let i = 1; i <= d.numPages; i++) out.push((await (await d.getPage(i)).getTextContent()).items.map((t) => t.str).join(' ')); return out; });
+    const done = () => w.waitForFunction(() => document.querySelector('#busy').hidden, { timeout: 60000 }).then(() => sleep(700));
+    const tool = async (name) => { await w.$eval(`#toolsPanel [data-tool="${name}"]`, (b) => b.click()); await w.waitForSelector(`dialog[data-dialog=${name}]`); };
+    await w.click('#btnTools');
+    await tool('pageNumbers');
+    await w.waitForFunction(() => document.querySelector('#pnCanvas').width > 0, { timeout: 10000 });
+    await w.select('#pnFormat', 'Page {page} of {total}');
+    check('page numbers dialog: live summary', (await w.$eval('dialog[data-dialog=pageNumbers] .td-summary', (e) => e.textContent)) === '3 pages numbered');
+    await w.click('dialog[data-dialog=pageNumbers] .td-ok'); await done();
+    let tx = await texts();
+    check('page numbers added', tx[1].includes('Page 2 of 3') && tx[2].includes('Page 3 of 3'), tx[1]);
+    await tool('headerFooter');
+    await w.type('#hf_tl', 'Acme Corp');
+    await w.focus('#hf_br');
+    await w.$eval('dialog[data-dialog=headerFooter] [data-tag="{bates}"]', (b) => b.click());
+    await w.waitForSelector('#hfBates:not([hidden])');
+    await w.$eval('#hfBPrefix', (i) => { i.value = 'ACME-'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await w.click('dialog[data-dialog=headerFooter] .td-ok'); await done();
+    tx = await texts();
+    check('header and Bates numbers added', tx[0].includes('Acme Corp') && tx[2].includes('ACME-000003'), tx[2]);
+    await tool('watermark');
+    await w.$eval('#wmText', (i) => { i.value = 'DRAFT COPY'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await w.click('dialog[data-dialog=watermark] .td-ok'); await done();
+    tx = await texts();
+    check('watermark added to every page', tx.every((t) => t.includes('DRAFT COPY')));
+    await w.click('#tpUndo'); await done();
+    check('undo removes the watermark', !(await texts()).some((t) => t.includes('DRAFT COPY')));
+    await tool('watermark');
+    await w.$eval('#wmText', (i) => { i.value = 'Черновик'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await w.click('dialog[data-dialog=watermark] .td-ok'); await done();
+    check('non-Latin watermark (MuPDF font)', (await texts())[0].includes('Черновик'));
+    await tool('crop');
+    await w.waitForSelector('dialog[data-dialog=crop] .td-cropbox:not([hidden])', { timeout: 10000 });
+    await w.$eval('dialog[data-dialog=crop] [data-act=auto]', (b) => b.click());
+    await w.$eval('dialog[data-dialog=crop] [value=cur]', (b) => b.click());
+    await w.click('dialog[data-dialog=crop] .td-ok'); await done();
+    const sizes = await w.evaluate(async () => { const d = PDFViewerApplication.pdfViewer.pdfDocument; const out = []; for (let i = 1; i <= d.numPages; i++) { const v = (await d.getPage(i)).getViewport({ scale: 1 }); out.push([Math.round(v.width), Math.round(v.height)]); } return out; });
+    check('crop: trim white margins on the current page only', sizes[0][0] < 612 && sizes[0][1] < 792 && sizes[1][0] === 612, JSON.stringify(sizes));
+    await tool('resize');
+    await w.$eval('dialog[data-dialog=resize] [name=rsSize][value=a4]', (b) => b.click());
+    await w.click('dialog[data-dialog=resize] .td-ok'); await done();
+    const a4 = await w.evaluate(async () => { const v = (await PDFViewerApplication.pdfViewer.pdfDocument.getPage(2)).getViewport({ scale: 1 }); return [v.width, v.height]; });
+    check('resize to A4', Math.abs(a4[0] - 595.28) < 0.1 && Math.abs(a4[1] - 841.89) < 0.1, JSON.stringify(a4));
+    await w.$eval('#toolsPanel [data-tool="repair"]', (b) => b.click()); await done();
+    check('repair tool runs on a healthy file', (await texts()).length === 3 && /No damage found/.test(await w.evaluate(() => document.querySelector('#toasts')?.innerText || '')));
+    await w.close();
+    // flatten a filled form
+    const f = await newPage(extUrl('viewer.html'));
+    await upload(f, '#dz', files.form);
+    await f.waitForSelector('.annotationLayer .textWidgetAnnotation input', { timeout: 15000 });
+    await f.click('.annotationLayer .textWidgetAnnotation input');
+    await f.keyboard.type('Flat Value');
+    await f.keyboard.press('Tab'); await sleep(300);
+    await f.click('#btnTools');
+    await f.$eval('#toolsPanel [data-tool="flatten"]', (b) => b.click());
+    await f.waitForSelector('dialog[data-dialog=flatten]');
+    await f.click('dialog[data-dialog=flatten] .td-ok');
+    await f.waitForFunction(() => document.querySelector('#busy').hidden, { timeout: 60000 }); await sleep(700);
+    const flat = await f.evaluate(async () => { const p = await PDFViewerApplication.pdfViewer.pdfDocument.getPage(1); return { widgets: (await p.getAnnotations()).filter((a) => a.subtype === 'Widget').length, text: (await p.getTextContent()).items.map((i) => i.str).join(' ') }; });
+    check('flatten burns the filled form into the page', flat.widgets === 0 && flat.text.includes('Flat Value'), JSON.stringify(flat));
+    // a damaged file opens through automatic repair
+    const brokenPath = path.join(tmp, 'broken.pdf');
+    const good = Buffer.from(await (await PDFDocument.load(await textPdf())).save({ useObjectStreams: false })).toString('latin1');
+    fs.writeFileSync(brokenPath, Buffer.from(good.replace(/xref[\s\S]*?trailer/, 'xref\n0 0\ntrailer').replace(/startxref\s+\d+/, 'startxref\n7').replace(/\/Root \d+ 0 R/, '/Root 999 0 R'), 'latin1'));
+    await upload(f, '#dz', brokenPath);
+    const opened = await f.waitForFunction(() => PDFViewerApplication.pdfViewer.pdfDocument?.numPages === 3, { timeout: 20000 }).then(() => true).catch(() => false);
+    check('damaged file opens (repaired automatically if needed)', opened);
+    await f.close();
+  }
+
   // ---------- tools ----------
   const t = await newPage(extUrl('tools.html#organize'));
   await upload(t, '#orgDrop', files.text, files.form);
@@ -462,6 +538,34 @@ try {
   await t.click('#ocrRun');
   const ocr = await pdfText(await waitDownload(/scan-searchable\.pdf$/, 120000));
   check('OCR adds searchable text', /quick/i.test(ocr.pages[0]) && /4821/.test(ocr.pages[0]), ocr.pages[0].slice(0, 120));
+
+
+  // ---------- compare ----------
+  {
+    const A = await PDFDocument.create(), B = await PDFDocument.create();
+    const fa = await A.embedFont(StandardFonts.Helvetica), fb = await B.embedFont(StandardFonts.Helvetica);
+    for (const [d, f, word, extra] of [[A, fa, 'thirty', false], [B, fb, 'forty-five', true]]) {
+      const p = d.addPage([612, 792]);
+      p.drawText('Payment terms for the services agreement', { x: 72, y: 700, size: 14, font: f });
+      p.drawText(`Invoices are due within ${word} days of receipt.`, { x: 72, y: 670, size: 12, font: f });
+      p.drawText('Late payments accrue interest monthly.', { x: 72, y: 650, size: 12, font: f });
+      if (extra) p.drawText('Either party may terminate with notice.', { x: 72, y: 630, size: 12, font: f });
+    }
+    const pa = path.join(tmp, 'contract-v1.pdf'), pb = path.join(tmp, 'contract-v2.pdf');
+    fs.writeFileSync(pa, await A.save()); fs.writeFileSync(pb, await B.save());
+    await t.goto(extUrl('tools.html#compare'));
+    await upload(t, '#cvADrop', pa);
+    await sleep(500);
+    await upload(t, '#cvBDrop', pb);
+    await t.waitForSelector('#cvView:not([hidden]) .cv-item', { timeout: 15000 });
+    const items = await t.$$eval('.cv-item', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    check('compare: lists the changes', items.length === 2 && /thirty/.test(items[0]) && /forty-five/.test(items[0]) && /terminate/.test(items[1]), JSON.stringify(items));
+    check('compare: highlights on both sides', (await t.$$('#cvPaneA .cv-mark.removed')).length >= 1 && (await t.$$('#cvPaneB .cv-mark.added')).length >= 2);
+    await t.click('#cvNext');
+    check('compare: next change selects it', !!(await t.$('.cv-item.cur[data-i="0"]')) && /1 of 2/.test(await t.$eval('#cvPos', (e) => e.textContent)));
+    await t.$eval('[name=cvMode][value=visual]', (r) => r.click());
+    await t.waitForFunction(() => /differs/.test(document.querySelector('#cvOvInfo').textContent), { timeout: 15000 }).then(() => check('compare: visual overlay finds differences', true)).catch(async () => check('compare: visual overlay finds differences', false, await t.$eval('#cvOvInfo', (e) => e.textContent)));
+  }
 
   await t.goto(extUrl('tools.html#batch'));
   await upload(t, '#batchDrop', files.photo, files.text);
