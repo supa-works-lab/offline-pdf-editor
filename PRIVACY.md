@@ -1,6 +1,6 @@
 # Privacy policy
 
-Offline PDF Editor (Chrome extension) · Last updated: 14 December 2026
+Offline PDF Editor (extension for Chrome and Microsoft Edge) · Last updated: 16 December 2026
 
 ## In short
 
@@ -20,13 +20,13 @@ Every feature (viewing, editing, annotating, signing, form filling, merging, spl
 |---|---|---|
 | Recently opened files and unsaved edits (drafts) | Your browser's private extension storage (Origin Private File System), on this device only | To reopen recent files and recover unsaved work. You can delete them in Settings → Stored data. |
 | Saved signatures and settings (e.g. "open PDF links in Offline PDF Editor") | `chrome.storage.local`, on this device only | So you don't have to redraw your signature or re-enter settings. |
-| Usage counts: install date, last-used date, number of days used, number of files opened, how often each tool was used. No file names or document content. | `chrome.storage.sync` (and a local copy) | So you can see your own usage in Settings → Your usage, and so the counts survive a reinstall. If you use Chrome Sync, Chrome keeps them in step between your own devices through your Google account. We never receive them. You can reset them in Settings. |
+| Usage counts: install date, last-used date, number of days used, number of files opened, how often each tool was used. No file names or document content. | `chrome.storage.sync` (and a local copy) | So you can see your own usage in Settings → Your usage, and so the counts survive a reinstall. If you use your browser's sync (Chrome Sync with your Google account, or Microsoft Edge sync with your Microsoft account), the browser keeps them in step between your own devices. We never receive them. You can reset them in Settings. |
 
-None of this leaves your control. Uninstalling the extension deletes the local data. Only the usage counts are synced, and only by Chrome Sync between your own devices.
+None of this leaves your control. Uninstalling the extension deletes the local data. Only the usage counts are synced, and only by your browser's own sync between your own devices.
 
 ## Opening PDFs from websites (optional)
 
-If you switch on "Open PDF links in Offline PDF Editor", Chrome asks you to allow the extension to read the sites you visit. The extension then only acts on tabs that are showing a PDF: it re-reads that PDF from the same address your browser already loaded and displays it in the editor. It does not read other pages, and it does not send anything anywhere. You can switch this off at any time, which also removes the permission.
+If you switch on "Open PDF links in Offline PDF Editor", the browser asks you to allow the extension to read the sites you visit. The extension then only acts on tabs that are showing a PDF: it re-reads that PDF from the same address your browser already loaded and displays it in the editor. It does not read other pages, and it does not send anything anywhere. You can switch this off at any time, which also removes the permission.
 
 ## Data we collect
 

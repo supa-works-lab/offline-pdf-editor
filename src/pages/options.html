@@ -29,8 +29,8 @@
   </section>
   <section>
     <h2 data-icon="monitor-check">Default PDF viewer</h2>
-    <label class="switch"><input id="takeover" type="checkbox"> Open PDF links in Offline PDF Editor instead of Chrome's viewer</label>
-    <p class="muted">When a tab shows a PDF, Offline PDF Editor re-reads that same file from the tab and opens it in its own viewer, so you can annotate, sign and fill it right away. Chrome will ask you to allow access to sites, because the extension has to be able to read the PDF the tab is showing. Turning this off removes the access again. For PDFs on your disk (<code>file://</code>), also switch on "Allow access to file URLs" on the extension's details page.</p>
+    <label class="switch"><input id="takeover" type="checkbox"> Open PDF links in Offline PDF Editor instead of <span data-browser>Chrome</span>'s viewer</label>
+    <p class="muted">When a tab shows a PDF, Offline PDF Editor re-reads that same file from the tab and opens it in its own viewer, so you can annotate, sign and fill it right away. <span data-browser>Chrome</span> will ask you to allow access to sites, because the extension has to be able to read the PDF the tab is showing. Turning this off removes the access again. For PDFs on your disk (<code>file://</code>), also switch on "Allow access to file URLs" on the extension's details page.</p>
     <div id="takeoverStatus" class="status"></div>
   </section>
   <section>
@@ -45,13 +45,13 @@
   </section>
   <section>
     <h2 data-icon="hard-drive">Data stored on this device</h2>
-    <p class="muted">Recent files and drafts are kept in the browser's private file storage for this extension; saved signatures in extension storage. Neither is synced. Only the usage counts below are synced, through your own Chrome profile.</p>
+    <p class="muted">Recent files and drafts are kept in the browser's private file storage for this extension; saved signatures in extension storage. Neither is synced. Only the usage counts below are synced, through your own <span data-browser>Chrome</span> profile.</p>
     <div style="display:flex;gap:8px"><button id="clearDrafts">Delete recent files and drafts</button><button id="clearSigs">Delete saved signatures</button></div>
     <div id="storageStatus" class="status muted"></div>
   </section>
   <section id="usage">
     <h2 data-icon="activity">Your usage</h2>
-    <p class="muted">Simple counts kept in your Chrome profile: when the extension was installed, on how many days you used it, how many files you opened and which tools you used. No file names or document content. If Chrome Sync is on, Chrome keeps them in step across your own computers. The extension never sends them anywhere.</p>
+    <p class="muted">Simple counts kept in your <span data-browser>Chrome</span> profile: when the extension was installed, on how many days you used it, how many files you opened and which tools you used. No file names or document content. If sync is on, <span data-browser>Chrome</span> keeps them in step across your own computers. The extension never sends them anywhere.</p>
     <dl id="usageStats" class="stats"></dl>
     <div style="display:flex;gap:8px"><button id="resetUsage">Reset statistics</button></div>
   </section>

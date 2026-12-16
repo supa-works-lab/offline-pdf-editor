@@ -7,7 +7,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const icons = path.join(root, 'src/icons');
 const svg = (f) => fs.readFileSync(path.join(icons, f), 'utf8');
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const b = await puppeteer.launch({ executablePath: process.env.BROWSER_BIN || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
 const p = await b.newPage();
 async function render(file, size, out, pad = 0) {
   await p.setViewport({ width: size, height: size, deviceScaleFactor: 1 });
@@ -17,8 +17,12 @@ async function render(file, size, out, pad = 0) {
 }
 await render('logo-16.svg', 16, path.join(icons, 'icon16.png'));
 for (const s of [32, 48, 128]) await render('icon-tile.svg', s, path.join(icons, `icon${s}.png`));
+// usage: node scripts/make-icons.mjs [chrome-store-icon.png] [edge-logo-300.png]
 // Web Store icon: 96x96 artwork with 16 px transparent padding
 const store = process.argv[2];
 if (store) await render('icon-tile.svg', 128, store, 16);
+// Edge Add-ons logo: 300x300 (1:1), same artwork with proportional padding
+const edge = process.argv[3];
+if (edge) await render('icon-tile.svg', 300, edge, 24);
 await b.close();
 console.log('icons written');

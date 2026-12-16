@@ -11,11 +11,13 @@ import { parseRanges } from '../lib/ui.js';
 import { zipSync } from 'fflate';
 import { toolDialog } from './tooldialog.js';
 import { pageTools, tryRepair } from './pagetools.js';
+import { BROWSER, applyBrowserName } from '../lib/browser.js';
 import { noteActive, noteFileOpened, noteToolUsed } from '../lib/usage.js';
 noteActive();
 
 const { AnnotationEditorType: ET, AnnotationEditorParamsType: EP } = pdfjsLib;
 applyIcons();
+applyBrowserName();
 mountNetLog($('#netlog'));
 
 // ---------- viewer setup ----------
@@ -503,12 +505,12 @@ async function renderDefaultCta() {
   const b = $('#ctaDefault');
   b.classList.toggle('is-default', on);
   b.innerHTML = icon(on ? 'check' : 'monitor-check') + (on ? 'Default PDF viewer' : 'Make default PDF viewer');
-  $('#defaultNote').innerHTML = on ? 'PDFs you open in Chrome now open here. <a href="options.html" target="_blank">Change in Settings</a>' : 'Open every PDF link in Offline PDF Editor. Chrome will ask for permission to read the PDFs you open.';
+  $('#defaultNote').innerHTML = on ? `PDFs you open in ${BROWSER} now open here. <a href="options.html" target="_blank">Change in Settings</a>` : `Open every PDF link in Offline PDF Editor. ${BROWSER} will ask for permission to read the PDFs you open.`;
 }
 $('#ctaDefault').onclick = async () => {
   if (await isDefaultViewer()) return chrome.runtime.openOptionsPage();
   const ok = await setDefaultViewer(true);
-  toast(ok ? 'Done. PDFs you open in Chrome will now open in Offline PDF Editor.' : 'Chrome did not grant access, so nothing changed.', ok ? 'ok' : 'error');
+  toast(ok ? `Done. PDFs you open in ${BROWSER} will now open in Offline PDF Editor.` : `${BROWSER} did not grant access, so nothing changed.`, ok ? 'ok' : 'error');
   renderDefaultCta();
 };
 if (window.parent === window) renderDefaultCta();
